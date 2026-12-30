@@ -444,6 +444,7 @@ public class CommunityService {
     public void approve(Long adminId, Long articleId) {
         requireAdmin(adminId);
         CommunityArticle article = requireArticle(articleId);
+        rejectSelfReview(article, adminId);
         if (!CommunityArticle.PENDING.equals(article.getStatus())) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_STATE_INVALID,
                     "只有待审核文章可以通过");
@@ -471,6 +472,7 @@ public class CommunityService {
             text = text.substring(0, 300);
         }
         CommunityArticle article = requireArticle(articleId);
+        rejectSelfReview(article, adminId);
         if (!CommunityArticle.PENDING.equals(article.getStatus())) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_STATE_INVALID,
                     "只有待审核文章可以驳回");
@@ -491,6 +493,7 @@ public class CommunityService {
     public void takedown(Long adminId, Long articleId, String reason) {
         requireAdmin(adminId);
         CommunityArticle article = requireArticle(articleId);
+        rejectSelfReview(article, adminId);
         if (!CommunityArticle.PUBLISHED.equals(article.getStatus())) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_STATE_INVALID,
                     "只有已发布文章可以下架");
@@ -565,6 +568,17 @@ public class CommunityService {
         return article;
     }
 
+    /**
+     * 自审隔离：作者本人（即使拥有 ADMIN）不能通过/驳回/下架自己的文章。
+     * 必须在状态机判定之前做，保证“自己的文章无论什么状态都不可审”；
+     * 后续举报处理、申诉复核同样复用这条规则（S2 其余子任务）。
+     */
+    private void rejectSelfReview(CommunityArticle article, Long reviewerId) {
+        if (Objects.equals(article.getUserId(), reviewerId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "不能审核或处理自己的文章");
+        }
+    }
+
     private boolean isAdmin(Long userId) {
         if (userId == null) {
             return false;
@@ -613,7 +627,8 @@ public class CommunityService {
         vo.setCanEdit(owner && (CommunityArticle.DRAFT.equals(article.getStatus())
                 || CommunityArticle.REJECTED.equals(article.getStatus())));
         vo.setCanDelete(owner);
-        vo.setCanModerate(admin);
+        // 作者兼管理员能看到自己的文章，但审核按钮不出现；后端 approve/reject/takedown 也会 403。
+        vo.setCanModerate(admin && !owner);
         return vo;
     }
 

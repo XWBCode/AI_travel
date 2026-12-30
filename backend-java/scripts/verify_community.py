@@ -92,6 +92,30 @@ def main() -> int:
     _, me = call("GET", "/auth/me", token=admin_token)
     check("管理员账号角色为 ADMIN", (me.get("data") or {}).get("role") == "ADMIN", me)
 
+    # ---------------- 0 管理员自审隔离（作者兼 ADMIN 不能审核自己） ----------------
+    own_payload = {
+        "title": f"管理员自审隔离测试 · {STAMP}",
+        "summary": "验证作者兼管理员不能审核自己的文章",
+        "content": "# 自审隔离测试\n\n这篇用于验证管理员自审隔离。",
+        "category": "其他", "destination": "成都", "days": 1, "tags": "",
+    }
+    st, body = call("POST", "/community/articles", own_payload, admin_token)
+    own_id = str((body.get("data") or {}).get("id") or "")
+    st, body = call("POST", f"/community/articles/{own_id}/submit", token=admin_token)
+    check("管理员自审用例：本人文章正常进入 PENDING", st == 200 and body.get("code") == 0
+          and (body.get("data") or {}).get("status") == "PENDING", body)
+    st, body = call("POST", f"/community/admin/articles/{own_id}/approve", token=admin_token)
+    check("作者兼管理员不能通过自己的文章（403）", st == 403 and body.get("code") == 20003, body)
+    st, body = call("POST", f"/community/admin/articles/{own_id}/reject",
+                    {"reason": "自审隔离测试"}, admin_token)
+    check("作者兼管理员不能驳回自己的文章（403）", st == 403 and body.get("code") == 20003, body)
+    st, body = call("GET", f"/community/articles/{own_id}", token=admin_token)
+    check("自审被拒后文章状态仍为 PENDING",
+          (body.get("data") or {}).get("status") == "PENDING" and
+          (body.get("data") or {}).get("canModerate") is False, body)
+    st, body = call("DELETE", f"/community/articles/{own_id}", token=admin_token)
+    check("清理管理员自审测试文章", st == 200 and body.get("code") == 0, body)
+
     # ---------------- 1 创建草稿 ----------------
     title = f"成都三日美食慢游 · {STAMP}"
     clean_content = (

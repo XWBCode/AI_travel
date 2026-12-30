@@ -33,6 +33,10 @@ const loading = ref(false)
 const acting = ref<string | null>(null)
 const isAdmin = computed(() => (userStore.user?.role || '').toUpperCase() === 'ADMIN')
 
+function isOwn(article: CommunityArticleSummary): boolean {
+  return String(article.authorId) === String(userStore.user?.id ?? '')
+}
+
 async function load(): Promise<void> {
   if (!isAdmin.value) return
   loading.value = true
@@ -199,6 +203,7 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
                     {{ communityStatusText(a.status) }}
                   </span>
                   <span v-if="a.aiGenerated" class="ai-flag">AI 辅助整理</span>
+                  <span v-if="isOwn(a)" class="own-flag">本人文章 · 需其他管理员处理</span>
                   <span class="meta-time">
                     提交于 {{ formatCommunityTime(a.submittedAt || a.updatedAt) }}
                   </span>
@@ -223,6 +228,7 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
                       round
                       size="small"
                       :loading="acting === a.id"
+                      :disabled="isOwn(a)"
                       @click="approve(a)"
                     >
                       通过
@@ -232,6 +238,7 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
                       round
                       size="small"
                       :loading="acting === a.id"
+                      :disabled="isOwn(a)"
                       @click="reject(a)"
                     >
                       驳回
@@ -241,6 +248,7 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
                       round
                       size="small"
                       :loading="acting === a.id"
+                      :disabled="isOwn(a)"
                       @click="takedown(a)"
                     >
                       下架
@@ -403,6 +411,15 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
 .status-pill.rejected { background: var(--at-error-soft); color: var(--at-error); }
 .status-pill.pending { background: #fff3dd; color: #805a17; }
 .ai-flag { background: var(--at-text); color: #ffffff; font-weight: 500; }
+
+.own-flag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--at-surface-strong);
+  color: var(--at-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
 
 .meta-time {
   margin-left: auto;

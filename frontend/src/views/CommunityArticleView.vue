@@ -351,6 +351,9 @@ onMounted(loadArticle)
               </el-button>
             </template>
           </div>
+          <p v-if="isOwner && isAdmin" class="self-review-note">
+            <AppIcon name="shield" :size="14" />本人文章不能审核，需由其他管理员处理。
+          </p>
         </header>
 
         <article class="article-content-wrap">
@@ -625,6 +628,15 @@ onMounted(loadArticle)
 }
 
 .head-actions :deep(.app-icon) { margin-right: 4px; }
+
+.self-review-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  color: var(--at-text-muted);
+  font-size: 12px;
+}
 
 .article-content-wrap {
   margin-top: 18px;
