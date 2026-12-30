@@ -12,7 +12,7 @@ const userStore = useUserStore()
 const menus = [
   { key: '/chat', label: 'AI 助手', icon: 'message-circle', ready: true },
   { key: '/plans', label: '我的旅行', icon: 'map', ready: true },
-  { key: '/placeholder/community', label: '旅行社区', icon: 'book-open', ready: false },
+  { key: '/community', label: '旅行社区', icon: 'book-open', ready: true },
   { key: '/placeholder/settings', label: '设置', icon: 'sliders', ready: false },
 ]
 
@@ -20,6 +20,7 @@ const active = computed(() => {
   if (route.path.startsWith('/chat')) return '/chat'
   // 详情页 /plans/:id 也要点亮「我的旅行」
   if (route.path.startsWith('/plans')) return '/plans'
+  if (route.path.startsWith('/community')) return '/community'
   return route.path
 })
 

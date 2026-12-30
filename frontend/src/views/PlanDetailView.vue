@@ -2,7 +2,7 @@
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { plansApi } from '@/api'
+import { communityApi, plansApi } from '@/api'
 import {
   PLAN_ACTIONS,
   PLAN_STATUS_TEXT,
@@ -59,6 +59,8 @@ const scheduleView = ref<'today' | 'all'>('all')
 const startDialog = ref(false)
 /** 调整建议框：只有已确认 / 进行中才有意义，草稿直接编辑更快 */
 const adjusting = ref(false)
+/** 正在由已完成行程生成游记草稿，防连点重复创建 */
+const converting = ref(false)
 /**
  * 天气（M3-1）。null = 还没拿到（或请求失败），此时整块不渲染——
  * 与 available=false 区分开：后者是"确实没有天气"，要显示原因。
@@ -130,6 +132,33 @@ async function loadToday(): Promise<void> {
     return
   }
   today.value = await plansApi.today(planId.value, clientDate()).catch(() => null)
+}
+
+/**
+ * 把已完成的行程显式转成一篇社区游记草稿。
+ * 只创建草稿（AI 辅助标记），用户编辑并手动提交审核后才可能公开。
+ */
+async function writeArticle(): Promise<void> {
+  if (!plan.value || converting.value) return
+  try {
+    await ElMessageBox.confirm(
+      '将根据这份已完成的行程生成一篇游记草稿，并标记「AI 辅助整理」。草稿不会自动公开，需要你检查后提交审核、管理员通过后才会展示。',
+      '写成游记',
+      { confirmButtonText: '生成草稿', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  converting.value = true
+  try {
+    const article = await communityApi.fromPlan(planId.value)
+    ElMessage.success('游记草稿已生成，请检查后提交审核')
+    router.push(`/community/editor/${article.id}`)
+  } catch {
+    // 拦截器统一提示
+  } finally {
+    converting.value = false
+  }
 }
 
 /** 只有进行中能打勾；已完成看汇总，草稿/已确认还没出发 */
@@ -405,6 +434,15 @@ onBeforeUnmount(() => {
               @click="runAction(action)"
             >
               {{ ACTION_TEXT[action] }}
+            </el-button>
+            <el-button
+              v-if="status === 'COMPLETED'"
+              round
+              :loading="converting"
+              :disabled="acting"
+              @click="writeArticle"
+            >
+              <AppIcon name="edit" :size="13" />写成游记
             </el-button>
           </div>
         </header>

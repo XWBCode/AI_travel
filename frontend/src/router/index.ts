@@ -34,6 +34,31 @@ const router = createRouter({
           meta: { title: '计划详情' },
         },
         {
+          path: 'community',
+          name: 'community',
+          component: () => import('@/views/CommunityView.vue'),
+          meta: { title: '旅行社区' },
+        },
+        {
+          path: 'community/articles/:id',
+          name: 'community-article',
+          component: () => import('@/views/CommunityArticleView.vue'),
+          meta: { title: '游记详情' },
+        },
+        {
+          path: 'community/editor/:id?',
+          name: 'community-editor',
+          component: () => import('@/views/CommunityEditorView.vue'),
+          meta: { title: '写游记' },
+        },
+        {
+          path: 'community/admin',
+          name: 'community-admin',
+          component: () => import('@/views/CommunityAdminView.vue'),
+          meta: { title: '社区审核台' },
+        },
+        { path: 'placeholder/community', redirect: '/community' },
+        {
           path: 'placeholder/:module',
           name: 'placeholder',
           component: () => import('@/views/PlaceholderView.vue'),

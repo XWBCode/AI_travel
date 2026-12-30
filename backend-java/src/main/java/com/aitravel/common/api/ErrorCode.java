@@ -64,6 +64,11 @@ public enum ErrorCode {
     IDEMPOTENCY_PROCESSING(30113, "该请求正在处理中，请稍候查看结果"),
     SESSION_NOT_FOUND(30201, "会话不存在"),
 
+    COMMUNITY_ARTICLE_NOT_FOUND(30301, "社区文章不存在或尚未公开"),
+    COMMUNITY_ARTICLE_STATE_INVALID(30302, "当前文章状态不允许该操作"),
+    COMMUNITY_COMMENT_NOT_FOUND(30303, "评论不存在"),
+    COMMUNITY_PLAN_NOT_COMPLETED(30304, "只有已完成的旅行才能写成游记"),
+
     AI_SERVICE_UNAVAILABLE(50201, "AI 服务暂时不可用"),
     EXTERNAL_API_ERROR(50202, "外部数据源调用失败"),
     INTERNAL_ERROR(50000, "系统内部错误");

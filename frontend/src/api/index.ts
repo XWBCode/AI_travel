@@ -2,6 +2,11 @@ import http from './http'
 import { newRequestId } from './stream'
 import type {
   ApiResult,
+  CommunityArticleDetail,
+  CommunityArticlePayload,
+  CommunityArticleSummary,
+  CommunityComment,
+  CommunityReaction,
   Id,
   LoginResponse,
   MessageVO,
@@ -172,4 +177,94 @@ export const notificationsApi = {
     http
       .post<ApiResult<number>>('/notifications/read-all', undefined, { skipErrorToast: true })
       .then((r) => r.data.data),
+}
+
+/**
+ * 旅行社区（M4+ 社区 MVP）。
+ * 所有 id 仍是雪花 ID 字符串，直接拼路径；作者/管理员权限由后端校验。
+ */
+export const communityApi = {
+  list: (
+    params: {
+      page?: number
+      size?: number
+      category?: string
+      keyword?: string
+      sort?: 'latest' | 'hot'
+    } = {},
+  ) =>
+    http
+      .get<ApiResult<PageResult<CommunityArticleSummary>>>('/community/articles', { params })
+      .then((r) => r.data.data),
+
+  detail: (id: Id) =>
+    http.get<ApiResult<CommunityArticleDetail>>(`/community/articles/${id}`).then((r) => r.data.data),
+
+  create: (payload: CommunityArticlePayload) =>
+    http.post<ApiResult<CommunityArticleDetail>>('/community/articles', payload).then((r) => r.data.data),
+
+  update: (id: Id, payload: CommunityArticlePayload) =>
+    http.put<ApiResult<CommunityArticleDetail>>(`/community/articles/${id}`, payload).then((r) => r.data.data),
+
+  submit: (id: Id) =>
+    http.post<ApiResult<CommunityArticleDetail>>(`/community/articles/${id}/submit`).then((r) => r.data.data),
+
+  remove: (id: Id) => http.delete<ApiResult<void>>(`/community/articles/${id}`).then((r) => r.data),
+
+  fromPlan: (planId: Id) =>
+    http
+      .post<ApiResult<CommunityArticleDetail>>(`/community/articles/from-plan/${planId}`)
+      .then((r) => r.data.data),
+
+  mine: (params: { page?: number; size?: number; status?: string } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityArticleSummary>>>('/community/me/articles', { params })
+      .then((r) => r.data.data),
+
+  favorites: (params: { page?: number; size?: number } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityArticleSummary>>>('/community/me/favorites', { params })
+      .then((r) => r.data.data),
+
+  like: (id: Id) =>
+    http.post<ApiResult<CommunityReaction>>(`/community/articles/${id}/like`).then((r) => r.data.data),
+
+  unlike: (id: Id) =>
+    http.delete<ApiResult<CommunityReaction>>(`/community/articles/${id}/like`).then((r) => r.data.data),
+
+  favorite: (id: Id) =>
+    http.post<ApiResult<CommunityReaction>>(`/community/articles/${id}/favorite`).then((r) => r.data.data),
+
+  unfavorite: (id: Id) =>
+    http.delete<ApiResult<CommunityReaction>>(`/community/articles/${id}/favorite`).then((r) => r.data.data),
+
+  comments: (id: Id, params: { page?: number; size?: number } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityComment>>>(`/community/articles/${id}/comments`, { params })
+      .then((r) => r.data.data),
+
+  addComment: (id: Id, content: string) =>
+    http
+      .post<ApiResult<CommunityComment>>(`/community/articles/${id}/comments`, { content })
+      .then((r) => r.data.data),
+
+  removeComment: (commentId: Id) =>
+    http.delete<ApiResult<void>>(`/community/comments/${commentId}`).then((r) => r.data),
+
+  adminList: (params: { page?: number; size?: number; status?: string } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityArticleSummary>>>('/community/admin/articles', { params })
+      .then((r) => r.data.data),
+
+  approve: (id: Id) => http.post<ApiResult<void>>(`/community/admin/articles/${id}/approve`).then((r) => r.data),
+
+  reject: (id: Id, reason: string) =>
+    http
+      .post<ApiResult<void>>(`/community/admin/articles/${id}/reject`, { reason })
+      .then((r) => r.data),
+
+  takedown: (id: Id, reason?: string) =>
+    http
+      .post<ApiResult<void>>(`/community/admin/articles/${id}/takedown`, { reason: reason ?? '' })
+      .then((r) => r.data),
 }

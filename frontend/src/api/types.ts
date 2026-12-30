@@ -417,3 +417,66 @@ export interface PlanWeatherVO {
   stale?: boolean
   days: PlanWeatherDay[]
 }
+
+/* ---------------- 旅行社区（M4+ 社区 MVP） ---------------- */
+
+export type CommunityArticleStatus = 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED'
+
+export interface CommunityArticleSummary {
+  id: Id
+  authorId: Id
+  authorName: string
+  title: string
+  summary: string
+  category: string
+  destination?: string | null
+  days?: number | null
+  tags: string[]
+  aiGenerated: boolean
+  status: CommunityArticleStatus
+  rejectReason?: string | null
+  likeCount: number
+  favoriteCount: number
+  commentCount: number
+  viewCount: number
+  liked: boolean
+  favorited: boolean
+  publishedAt?: string | null
+  submittedAt?: string | null
+  createdAt?: string | null
+  updatedAt?: string | null
+}
+
+export interface CommunityArticleDetail extends CommunityArticleSummary {
+  content: string
+  planId?: Id | null
+  canEdit: boolean
+  canDelete: boolean
+  canModerate: boolean
+}
+
+export interface CommunityComment {
+  id: Id
+  articleId: Id
+  authorId: Id
+  authorName: string
+  content: string
+  createTime?: string | null
+}
+
+export interface CommunityReaction {
+  liked: boolean
+  favorited: boolean
+  likeCount: number
+  favoriteCount: number
+}
+
+export interface CommunityArticlePayload {
+  title: string
+  summary?: string
+  content: string
+  category: string
+  destination?: string | null
+  days?: number | null
+  tags?: string
+}
