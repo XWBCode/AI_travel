@@ -68,6 +68,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ["APP_ENV"] = "dev"
 os.environ["WEATHER_PROVIDER"] = "open-meteo"
 os.environ["LLM_PROVIDER"] = "mock"
+# TD-02 之后 `/v1/*` 需要内部令牌；本矩阵用显式测试密钥走真实校验路径，
+# 不依赖回环放行（TestClient 的来源是 "testclient"，本来也不是回环）。
+os.environ["AI_INTERNAL_SECRET"] = "s4-matrix-e2e-secret"
 os.environ.pop("WEATHER_INJECT_ON_ADJUST", None)
 os.environ.pop("WEATHER_INJECT_ON_GENERATION", None)
 
@@ -232,7 +235,7 @@ def user_text(provider: w.EchoProvider) -> str:
 def main() -> int:
     print(f"今天 {TODAY}", flush=True)
     app.state.provider = w.EchoProvider(suggest())
-    client = TestClient(app)
+    client = TestClient(app, headers={"X-Internal-Token": settings.internal_secret})
     stub = w.WeatherStub()
     open_meteo.fetch = stub
     run = Runner(client, stub)

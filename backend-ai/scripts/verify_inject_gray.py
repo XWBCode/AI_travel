@@ -50,9 +50,14 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.plan.adjust import validate_ops  # noqa: E402
-from app.tools import adjust_metrics, inject_gate, weather_circuit, weather_inject  # noqa: E402
+from app.tools import adjust_metrics, inject_gate, service_guard, weather_circuit, weather_inject  # noqa: E402
 from app.tools.weather_providers import open_meteo  # noqa: E402
 import wx_echo as w  # noqa: E402
+
+# 与 tests/conftest.py 同一测试设施：TestClient 的 TCP 对端是 "testclient"，
+# 不是真实回环地址。这里只替换进程内的来源判定函数，不修改产品鉴权代码；
+# 有密钥时仍由真实令牌校验（见 adjust() 里补的 X-Internal-Token）。
+service_guard.is_loopback = lambda host: True
 
 TODAY = date.today()
 SECRET = "gray-e2e-secret"
@@ -145,6 +150,8 @@ def main() -> int:
         app.state.provider = provider
         headers = dict(headers or {})
         headers.setdefault("X-Trace-Id", trace)
+        if settings.internal_secret:
+            headers.setdefault("X-Internal-Token", settings.internal_secret)
         body = client.post("/v1/plan/adjust",
                            json={"instruction": "下午太累，改到三点", "plan": plan},
                            headers=headers).json()
@@ -227,14 +234,28 @@ def main() -> int:
         check(f"{label} → 仍返回合法建议", ok_body(body), f"code={body.get('code')}")
 
     # ---------------------------------------------------------------- 6 服务端没配密钥
-    print("\n=== 6 服务端未配置共享密钥 ===", flush=True)
+    print("\n=== 6 服务端未配置共享密钥（TD-02 接口层已直接拒绝）===", flush=True)
     adjust_metrics.reset()
     with env(env="prod", secret="", inject_on_adjust=True, inject_adjust_users=WHITELIST_USER):
-        body, _ = adjust(identity_headers(WHITELIST_USER, "s1"), trace="s1")
+        weather_inject.reset_cache()
+        weather_circuit.reset_all()
+        stub.reset(mode=w.MODE_OK)
+        stub.reset_calls()
+        provider = w.EchoProvider(suggest())
+        app.state.provider = provider
+        response = client.post(
+            "/v1/plan/adjust",
+            json={"instruction": "下午太累，改到三点", "plan": plan},
+            headers={**identity_headers(WHITELIST_USER, "s1"), "X-Trace-Id": "s1"},
+        )
+        body = response.json()
         snap = adjust_metrics.snapshot()
     check("6.1 没密钥时即使头齐全也不放行", stub.calls == [], f"上游 {len(stub.calls)} 次")
-    check("6.2 原因仍是 IDENTITY_UNTRUSTED",
-          snap["gray"]["denied"].get(inject_gate.DENY_UNTRUSTED) == 1, str(snap["gray"]))
+    # TD-02 之后 prod+无密钥会在 `/v1/*` 中间件被 40301 拦下，请求到不了灰度层；
+    # 这是比灰度层 IDENTITY_UNTRUSTED 更早、更严的拒绝，原“灰度层拒绝”断言已不再适用。
+    check("6.2 接口层直接返回 403 40301（比灰度层更早拒绝）",
+          response.status_code == 403 and body.get("code") == 40301,
+          f"HTTP {response.status_code} code={body.get('code')} gray={snap['gray']}")
 
     # ---------------------------------------------------------------- 7 大小写/空格容错
     print("\n=== 7 白名单书写容错 ===", flush=True)

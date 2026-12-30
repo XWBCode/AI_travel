@@ -229,16 +229,21 @@ _DATE_ISO = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
 
 def _resolve_date(year: int | None, month: int, day: int, today: date) -> str | None:
     """把年月日解析成 ISO 字符串。没写年份时，若已过期则顺延到明年。"""
-    candidates = []
     if year:
-        candidates.append(year)
-    else:
-        candidates.extend([today.year, today.year + 1])
-    for y in candidates:
         try:
-            return date(y, month, day).isoformat()
+            # 用户明确写了年份就按他写的来，不替他改年份（即使已过去）。
+            return date(year, month, day).isoformat()
+        except ValueError:
+            return None
+    for y in (today.year, today.year + 1):
+        try:
+            candidate = date(y, month, day)
         except ValueError:
             continue
+        # 只返回第一个不早于今天的候选。原实现直接返回第一个合法日期，
+        # “已过期顺延到明年”并未真正生效：年末说 1 月 1 日会得到今年 1 月 1 日。
+        if candidate >= today:
+            return candidate.isoformat()
     return None
 
 

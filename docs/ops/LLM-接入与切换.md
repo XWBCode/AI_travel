@@ -1,7 +1,7 @@
 # LLM 接入与切换
 
 > 适用：本地开发、验收复验、换供应商。只改 `.env`（已 gitignore），不动代码。
-> 最后更新：2026-11-23
+> 最后更新：2026-12-30
 
 ## 1. 三种接入方式
 
@@ -101,3 +101,30 @@ Python 侧 `LLM_TIMEOUT_SECONDS=240` 要**小于**对应 Java 超时，让 Pytho
 - key 只写进 `.env`，不写进报告、不写进日志、不写进测试文件；
 - 网关会把请求里的 key 原样回显在错误体里，`mask_secret()` 负责抹掉（有单测钉住）；
 - 一旦 key 在对话或文档里以明文出现过，就当它已泄露，去平台轮换。
+
+## 6. 2026-12-30 本机切换记录：DeepSeek 官方直连
+
+本机根 `.env`（gitignored）已从交融网关切换到 **DeepSeek 官方 API**：
+
+```
+LLM_PROVIDER=openai_compatible
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_MODEL=deepseek-chat
+LLM_TIMEOUT_SECONDS=120
+LLM_MAX_TOKENS=8192
+# LLM_API_KEY 仅存于本地 .env，本文不记录
+```
+
+- 官方 `/models` 当前返回两个模型：`deepseek-flash`（DeepSeek-V4.1-Flash）与
+  `deepseek-v4-pro`（DeepSeek-V4-Pro），两者展示上下文 1,048,576、最大输出 393,216。
+  实测请求 `deepseek-chat` 时官方响应 `model=deepseek-flash`（别名路由）。
+- 验证：`/models` 与极小 `chat/completions` 均 HTTP 200；Python `/v1/health` 显示
+  `provider=openai_compatible, model=deepseek-chat, real=true`；
+  `verify_real_model.py --gen 1 --adjust 0` 生成成功（1/1，24.18s，`unverifiedWithValue=0`）；
+  真实模型下 `verify_plan_edit.py` 17/17 通过。
+- 启动请用 `scripts/dev/start-local.ps1 python`（或按 [本地开发启动与排障](./本地开发启动与排障.md)
+  手动加载根 `.env` + `backend-ai/.env`），不要只加载根 `.env`，否则会丢失和风天气配置。
+- 密钥曾在对话中出现明文：按 §5 视同已暴露，建议到 DeepSeek 平台轮换；轮换后仅需更新根
+  `.env` 的 `LLM_API_KEY` 并重启 Python。
+- 证据与回归见
+  [2026-12-30 验证报告](../acceptance/2026-12-30-本地恢复-真实模型接入与基线修复-验证报告.md)。

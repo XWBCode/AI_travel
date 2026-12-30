@@ -10,6 +10,8 @@ import urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080/api"
 ok_all = True
+total_checks = 0
+passed_checks = 0
 
 
 def call(method, path, body=None, token=None):
@@ -30,9 +32,12 @@ def call(method, path, body=None, token=None):
 
 
 def check(name, cond, detail=""):
-    global ok_all
+    global ok_all, total_checks, passed_checks
+    total_checks += 1
     if not cond:
         ok_all = False
+    else:
+        passed_checks += 1
     print(("PASS " if cond else "FAIL ") + name + ("" if cond else " -> " + str(detail)))
 
 
@@ -72,8 +77,12 @@ if before_start:
     from datetime import date, timedelta
     y, m, d = [int(x) for x in before_start.split("-")]
     expected_end = (date(y, m, d) + timedelta(days=4)).isoformat()
-    check("结束日期跟着天数走", edited.get("basic", {}).get("endDate") == expected_end,
-          "%s != %s" % (edited.get("basic", {}).get("endDate"), expected_end))
+else:
+    # 没有起始日期时结束日期也必须保持为空，不能让“跳过条件检查”变成静默不验。
+    expected_end = None
+check("结束日期跟着天数走（有起始日顺延 / 无起始日保持为空）",
+      edited.get("basic", {}).get("endDate") == expected_end,
+      "%s != %s" % (edited.get("basic", {}).get("endDate"), expected_end))
 print("  编辑后：title=%s days=%s start=%s end=%s version=%s" % (
     edited.get("title"), edited.get("basic", {}).get("days"),
     edited.get("basic", {}).get("startDate"), edited.get("basic", {}).get("endDate"),
@@ -103,6 +112,15 @@ e3 = r3.get("data") or {}
 check("给日期区间：天数反推为 6", e3.get("basic", {}).get("days") == 6,
       e3.get("basic", {}).get("days"))
 
+# 2d) 已有起始日期时只改天数：结束日期必须跟着重算（补上原先因无 startDate 而静默跳过的路径）
+r4 = call("PATCH", "/plans/%s" % plan2_id,
+          {"days": 3, "baseVersion": e3.get("version")}, token)
+e4 = r4.get("data") or {}
+b4 = e4.get("basic", {}) or {}
+check("已有起始日期时只改天数：结束日期自动重算",
+      r4.get("code") == 0 and b4.get("days") == 3 and b4.get("endDate") == "2026-12-03",
+      "code=%s days=%s endDate=%s" % (r4.get("code"), b4.get("days"), b4.get("endDate")))
+
 # 3) 无变更保存：不产生新版本
 noop = call("PATCH", "/plans/%s" % plan_id, {"title": "成都慢游五日", "baseVersion": 1}, token)
 check("无变更仍返回成功", noop.get("code") == 0, noop)
@@ -122,5 +140,6 @@ check("已确认计划不可编辑（30103）", locked.get("code") == 30103, loc
 bad = call("PATCH", "/plans/%s" % plan_id, {"unknownField": 1}, token)
 check("未知字段被拒", bad.get("code") == 10001, bad)
 
-print("\n" + ("全部通过" if ok_all else "有失败项"))
+print("\n共 %d 项：%d PASS / %d FAIL" % (total_checks, passed_checks, total_checks - passed_checks))
+print("全部通过" if ok_all else "有失败项")
 sys.exit(0 if ok_all else 1)

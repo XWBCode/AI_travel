@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from datetime import date, timedelta
 
 os.environ.setdefault("LLM_PROVIDER", "mock")
 
@@ -83,6 +84,24 @@ def test_intent_chinese_date_and_days():
     # 只有开始日期时，结束日期由天数推出
     assert intent.slots["endDate"].endswith("-11-22")
     assert intent.need_plan is True
+
+
+def test_intent_date_without_year_rolls_to_next_year():
+    """跨年边界：年末说“1月1日”是即将到来的明年，不是已经过去的今年。"""
+    intent = analyze("帮我规划成都三天，1月1日出发", today=date(2026, 12, 30))
+    assert intent.slots["startDate"] == "2027-01-01"
+    assert intent.slots["endDate"] == "2027-01-03"
+
+
+def test_intent_date_without_year_keeps_today_and_rolls_past_dates():
+    today = date(2026, 12, 30)
+    assert analyze("12月30日去成都玩两天", today=today).slots["startDate"] == "2026-12-30"
+    assert analyze("12月29日去成都玩两天", today=today).slots["startDate"] == "2027-12-29"
+
+
+def test_intent_explicit_year_is_not_rolled_forward():
+    intent = analyze("2026年1月1日去成都玩两天", today=date(2026, 12, 30))
+    assert intent.slots["startDate"] == "2026-01-01"
 
 
 def test_intent_multi_city():
@@ -174,8 +193,11 @@ def test_mock_plan_inter_city_segment():
 
 
 def test_mock_plan_multi_city_dates_aligned():
-    plan = build_plan(analyze("11月20日去杭州玩两天"))
-    assert [d["date"] for d in plan["days"]] == ["2026-11-20", "2026-11-21"]
+    start = date.today() + timedelta(days=2)
+    plan = build_plan(analyze(f"{start.month}月{start.day}日去杭州玩两天", today=start))
+    assert [d["date"] for d in plan["days"]] == [
+        start.isoformat(), (start + timedelta(days=1)).isoformat()
+    ]
 
 
 # ---------------- 契约拒绝 ----------------
