@@ -34,6 +34,7 @@ public class JwtTokenProvider {
                 .subject(String.valueOf(user.getId()))
                 .claim("username", user.getUsername())
                 .claim("role", user.getRole())
+                .claim("ver", user.getTokenVersion() == null ? 0 : user.getTokenVersion())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)

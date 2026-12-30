@@ -30,7 +30,9 @@ const page = ref(1)
 const size = 12
 const loading = ref(false)
 
-const isAdmin = computed(() => (userStore.user?.role || '').toUpperCase() === 'ADMIN')
+const isReviewer = computed(() =>
+  ['ADMIN', 'COMMUNITY_MODERATOR'].includes((userStore.user?.role || '').toUpperCase()),
+)
 
 const MINE_STATUSES = [
   { label: '全部', value: '' },
@@ -192,7 +194,7 @@ onMounted(load)
             <el-button type="primary" round class="hero-btn" @click="goEditor">
               <AppIcon name="edit" :size="16" />写游记
             </el-button>
-            <el-button v-if="isAdmin" round class="hero-btn ghost" @click="router.push('/community/admin')">
+            <el-button v-if="isReviewer" round class="hero-btn ghost" @click="router.push('/community/admin')">
               <AppIcon name="shield" :size="16" />审核台
             </el-button>
           </div>

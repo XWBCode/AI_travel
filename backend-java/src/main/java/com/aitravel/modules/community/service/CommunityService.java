@@ -144,12 +144,12 @@ public class CommunityService {
     }
 
     /**
-     * 管理员审核列表。status 默认 PENDING；ALL 表示全部状态。
-     * 生产管理员才可访问（服务端查库角色）。
+     * 审核队列。status 默认 PENDING；ALL 表示全部状态。
+     * ADMIN 与 COMMUNITY_MODERATOR 可访问（服务端查库角色）。
      */
     @Transactional(readOnly = true)
     public PageResult<ArticleSummaryVO> adminList(Long adminId, long page, long size, String status) {
-        requireAdmin(adminId);
+        requireReviewer(adminId);
         long safePage = Math.max(page, 1);
         long safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         var query = Wrappers.<CommunityArticle>lambdaQuery();
@@ -172,23 +172,23 @@ public class CommunityService {
     @Transactional
     public ArticleDetailVO detail(Long id, Long viewerId) {
         CommunityArticle article = requireArticle(id);
-        boolean admin = isAdmin(viewerId);
+        boolean reviewer = isReviewer(viewerId);
         if (!CommunityArticle.PUBLISHED.equals(article.getStatus())
-                && !Objects.equals(article.getUserId(), viewerId) && !admin) {
+                && !Objects.equals(article.getUserId(), viewerId) && !reviewer) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_NOT_FOUND);
         }
         if (CommunityArticle.PUBLISHED.equals(article.getStatus())) {
             articleMapper.incrementViewCount(id);
             article.setViewCount(nvl(article.getViewCount()) + 1);
         }
-        return buildDetail(article, viewerId, admin);
+        return buildDetail(article, viewerId, reviewer);
     }
 
     @Transactional(readOnly = true)
     public PageResult<CommunityCommentVO> listComments(Long articleId, Long viewerId, long page, long size) {
         CommunityArticle article = requireArticle(articleId);
         if (!CommunityArticle.PUBLISHED.equals(article.getStatus())
-                && !Objects.equals(article.getUserId(), viewerId) && !isAdmin(viewerId)) {
+                && !Objects.equals(article.getUserId(), viewerId) && !isReviewer(viewerId)) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_NOT_FOUND);
         }
         long safePage = Math.max(page, 1);
@@ -442,7 +442,7 @@ public class CommunityService {
 
     @Transactional
     public void approve(Long adminId, Long articleId) {
-        requireAdmin(adminId);
+        requireReviewer(adminId);
         CommunityArticle article = requireArticle(articleId);
         rejectSelfReview(article, adminId);
         if (!CommunityArticle.PENDING.equals(article.getStatus())) {
@@ -463,7 +463,7 @@ public class CommunityService {
 
     @Transactional
     public void reject(Long adminId, Long articleId, String reason) {
-        requireAdmin(adminId);
+        requireReviewer(adminId);
         String text = reason == null ? "" : reason.trim();
         if (text.isEmpty()) {
             throw new BizException(ErrorCode.BAD_REQUEST, "驳回原因不能为空");
@@ -491,7 +491,7 @@ public class CommunityService {
 
     @Transactional
     public void takedown(Long adminId, Long articleId, String reason) {
-        requireAdmin(adminId);
+        requireReviewer(adminId);
         CommunityArticle article = requireArticle(articleId);
         rejectSelfReview(article, adminId);
         if (!CommunityArticle.PUBLISHED.equals(article.getStatus())) {
@@ -588,9 +588,28 @@ public class CommunityService {
                 && (user.getStatus() == null || user.getStatus() == 0);
     }
 
+    /** 审核类角色：ADMIN 或 COMMUNITY_MODERATOR（仍须非作者本人，见 rejectSelfReview）。 */
+    private boolean isReviewer(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        User user = userMapper.selectById(userId);
+        if (user == null || (user.getStatus() != null && user.getStatus() != 0)) {
+            return false;
+        }
+        String role = user.getRole() == null ? "" : user.getRole().toUpperCase();
+        return "ADMIN".equals(role) || "COMMUNITY_MODERATOR".equals(role);
+    }
+
     private void requireAdmin(Long userId) {
         if (!isAdmin(userId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "需要管理员权限");
+        }
+    }
+
+    private void requireReviewer(Long userId) {
+        if (!isReviewer(userId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "需要审核员或管理员权限");
         }
     }
 
@@ -616,7 +635,7 @@ public class CommunityService {
         return vo;
     }
 
-    private ArticleDetailVO buildDetail(CommunityArticle article, Long viewerId, boolean admin) {
+    private ArticleDetailVO buildDetail(CommunityArticle article, Long viewerId, boolean reviewer) {
         User author = userMapper.selectById(article.getUserId());
         ArticleDetailVO vo = new ArticleDetailVO();
         fillSummary(vo, article, author, isLiked(viewerId, article.getId()),
@@ -627,8 +646,8 @@ public class CommunityService {
         vo.setCanEdit(owner && (CommunityArticle.DRAFT.equals(article.getStatus())
                 || CommunityArticle.REJECTED.equals(article.getStatus())));
         vo.setCanDelete(owner);
-        // 作者兼管理员能看到自己的文章，但审核按钮不出现；后端 approve/reject/takedown 也会 403。
-        vo.setCanModerate(admin && !owner);
+        // 作者兼审核员能看到自己的文章，但审核按钮不出现；后端 approve/reject/takedown 也会 403。
+        vo.setCanModerate(reviewer && !owner);
         return vo;
     }
 

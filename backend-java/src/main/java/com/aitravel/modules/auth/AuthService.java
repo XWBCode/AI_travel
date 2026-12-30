@@ -56,7 +56,7 @@ public class AuthService {
         if (user == null || !passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
             throw new BizException(ErrorCode.BAD_CREDENTIALS);
         }
-        if (user.getStatus() != null && user.getStatus() == 1) {
+        if (user.getStatus() != null && user.getStatus() != 0) {
             throw new BizException(ErrorCode.ACCOUNT_DISABLED);
         }
         User patch = new User();

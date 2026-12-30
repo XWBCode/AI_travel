@@ -480,3 +480,82 @@ export interface CommunityArticlePayload {
   days?: number | null
   tags?: string
 }
+
+/* ---------------- 管理员治理（M4-1 S2-2） ---------------- */
+
+export type CommunityRole = 'USER' | 'COMMUNITY_MODERATOR' | 'ADMIN'
+
+export interface BootstrapStatus {
+  phase: 'INITIAL' | 'PRIMARY_DONE' | 'CLOSED'
+  primaryAvailable: boolean
+  secondaryAvailable: boolean
+  reason?: string | null
+}
+
+export type RoleChangeAction = 'GRANT' | 'REVOKE'
+export type RoleChangeStatus = 'PENDING_REVIEW' | 'APPROVED' | 'COMPLETED' | 'REJECTED' | 'EXPIRED'
+
+export interface RoleChangeVO {
+  id: Id
+  action: RoleChangeAction
+  role: CommunityRole
+  targetUserId: Id
+  targetUsername?: string | null
+  targetName?: string | null
+  initiatorId: Id
+  initiatorName?: string | null
+  reviewerId?: Id | null
+  reviewerName?: string | null
+  status: RoleChangeStatus
+  expiresAt: string
+  reviewReason?: string | null
+  decidedAt?: string | null
+  completedAt?: string | null
+  createTime?: string | null
+  /** 仅发起 GRANT 的响应有值；只应展示一次，不写日志/本地存储。 */
+  inviteCode?: string | null
+}
+
+export interface RoleChangePayload {
+  action: RoleChangeAction
+  username: string
+  role?: CommunityRole
+  reason?: string
+}
+
+export interface RoleReviewPayload {
+  decision: 'APPROVE' | 'REJECT'
+  reason?: string
+}
+
+export interface AdminAuditLogVO {
+  seq: string
+  eventId: string
+  eventTimeUtc: string
+  actorId: Id
+  reviewerId?: Id | null
+  targetUserId?: Id | null
+  action: string
+  role?: string | null
+  result: string
+  detail?: string | null
+  traceId?: string | null
+  prevHash: string
+  hash: string
+}
+
+export interface AuditFailure {
+  type: string
+  seq?: string | null
+  detail: string
+}
+
+export interface AuditVerifyVO {
+  ok: boolean
+  count: number
+  lastSeq: string
+  computedHeadHash: string
+  expectedHeadHash?: string | null
+  recordedHead?: { lastSeq: string; lastHash: string; recordCount: string } | null
+  failures: AuditFailure[]
+}

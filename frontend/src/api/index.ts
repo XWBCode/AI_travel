@@ -2,11 +2,17 @@ import http from './http'
 import { newRequestId } from './stream'
 import type {
   ApiResult,
+  AdminAuditLogVO,
+  AuditVerifyVO,
+  BootstrapStatus,
   CommunityArticleDetail,
   CommunityArticlePayload,
   CommunityArticleSummary,
   CommunityComment,
   CommunityReaction,
+  RoleChangePayload,
+  RoleChangeVO,
+  RoleReviewPayload,
   Id,
   LoginResponse,
   MessageVO,
@@ -267,4 +273,58 @@ export const communityApi = {
     http
       .post<ApiResult<void>>(`/community/admin/articles/${id}/takedown`, { reason: reason ?? '' })
       .then((r) => r.data),
+
+  // ---------- 管理员治理（M4-1 S2-2） ----------
+  bootstrapStatus: () =>
+    http.get<ApiResult<BootstrapStatus>>('/community/admin/bootstrap-status').then((r) => r.data.data),
+
+  bootstrapPrimary: (password: string, token: string) =>
+    http
+      .post<ApiResult<BootstrapStatus>>(
+        '/community/admin/bootstrap/primary',
+        { password },
+        { headers: { 'X-Bootstrap-Token': token } },
+      )
+      .then((r) => r.data.data),
+
+  bootstrapSecondary: (password: string, token: string) =>
+    http
+      .post<ApiResult<BootstrapStatus>>(
+        '/community/admin/bootstrap/secondary',
+        { password },
+        { headers: { 'X-Bootstrap-Token': token } },
+      )
+      .then((r) => r.data.data),
+
+  roleRequests: (params: { page?: number; size?: number; status?: string } = {}) =>
+    http
+      .get<ApiResult<PageResult<RoleChangeVO>>>('/community/admin/role-requests', { params })
+      .then((r) => r.data.data),
+
+  createRoleRequest: (payload: RoleChangePayload) =>
+    http
+      .post<ApiResult<RoleChangeVO>>('/community/admin/role-requests', payload)
+      .then((r) => r.data.data),
+
+  reviewRoleRequest: (id: Id, payload: RoleReviewPayload) =>
+    http
+      .post<ApiResult<RoleChangeVO>>(`/community/admin/role-requests/${id}/review`, payload)
+      .then((r) => r.data.data),
+
+  acceptInvite: (code: string, password: string) =>
+    http
+      .post<ApiResult<RoleChangeVO>>('/community/admin/role-requests/accept', { code, password })
+      .then((r) => r.data.data),
+
+  audit: (params: { page?: number; size?: number } = {}) =>
+    http
+      .get<ApiResult<PageResult<AdminAuditLogVO>>>('/community/admin/audit', { params })
+      .then((r) => r.data.data),
+
+  verifyAudit: (expectedHeadHash?: string) =>
+    http
+      .get<ApiResult<AuditVerifyVO>>('/community/admin/audit/verify', {
+        params: expectedHeadHash ? { expectedHeadHash } : {},
+      })
+      .then((r) => r.data.data),
 }

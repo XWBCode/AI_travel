@@ -23,11 +23,14 @@ public class User extends BaseEntity {
 
     private String bio;
 
-    /** USER / ADMIN */
+    /** USER / COMMUNITY_MODERATOR / ADMIN */
     private String role;
 
     /** 0=正常 1=禁用 */
     private Integer status;
 
     private LocalDateTime lastLoginTime;
+
+    /** 凭证版本：撤权时 +1；JWT 的 ver 必须与库内一致。提升不改变版本。 */
+    private Integer tokenVersion;
 }

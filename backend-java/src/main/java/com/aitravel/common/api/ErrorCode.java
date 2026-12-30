@@ -69,6 +69,17 @@ public enum ErrorCode {
     COMMUNITY_COMMENT_NOT_FOUND(30303, "评论不存在"),
     COMMUNITY_PLAN_NOT_COMPLETED(30304, "只有已完成的旅行才能写成游记"),
 
+    /** 管理员治理：撤权人数不足，必须拒绝而不是降级为单人复核 */
+    ADMIN_INSUFFICIENT_REVIEWERS(30401, "有效管理员人数不足，无法完成双人复核"),
+    ADMIN_ROLE_REQUEST_NOT_FOUND(30402, "角色申请不存在"),
+    ADMIN_ROLE_REQUEST_STATE_INVALID(30403, "角色申请当前状态不允许该操作或已过期"),
+    ADMIN_ROLE_REQUEST_ACTIVE(30404, "该账号已有进行中的角色申请"),
+    ADMIN_INVITE_INVALID(30405, "邀请码无效、已过期或不可用"),
+    ADMIN_REVIEWER_CONFLICT(30406, "复核人不能是申请发起人或目标账号"),
+
+    /** 认证依赖不可用：失败关闭，绝不回退到 JWT 中的旧角色 */
+    AUTH_BACKEND_UNAVAILABLE(50301, "认证服务暂时不可用"),
+
     AI_SERVICE_UNAVAILABLE(50201, "AI 服务暂时不可用"),
     EXTERNAL_API_ERROR(50202, "外部数据源调用失败"),
     INTERNAL_ERROR(50000, "系统内部错误");

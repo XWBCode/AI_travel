@@ -32,8 +32,12 @@ public class BizException extends RuntimeException {
         return switch (errorCode) {
             case UNAUTHORIZED, TOKEN_INVALID -> 401;
             case FORBIDDEN -> 403;
-            case NOT_FOUND, PLAN_NOT_FOUND, SESSION_NOT_FOUND -> 404;
+            case NOT_FOUND, PLAN_NOT_FOUND, SESSION_NOT_FOUND, ADMIN_ROLE_REQUEST_NOT_FOUND -> 404;
             case RATE_LIMITED -> 429;
+            case ADMIN_INSUFFICIENT_REVIEWERS, ADMIN_ROLE_REQUEST_STATE_INVALID,
+                 ADMIN_ROLE_REQUEST_ACTIVE -> 409;
+            case ADMIN_INVITE_INVALID, ADMIN_REVIEWER_CONFLICT -> 403;
+            case AUTH_BACKEND_UNAVAILABLE -> 503;
             case AI_SERVICE_UNAVAILABLE, EXTERNAL_API_ERROR -> 502;
             default -> 200;
         };

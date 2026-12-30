@@ -57,6 +57,24 @@ const router = createRouter({
           component: () => import('@/views/CommunityAdminView.vue'),
           meta: { title: '社区审核台' },
         },
+        {
+          path: 'community/admin/bootstrap',
+          name: 'community-admin-bootstrap',
+          component: () => import('@/views/CommunityBootstrapView.vue'),
+          meta: { title: '管理员初始化' },
+        },
+        {
+          path: 'community/admin/governance',
+          name: 'community-admin-governance',
+          component: () => import('@/views/CommunityGovernanceView.vue'),
+          meta: { title: '管理员治理与审计' },
+        },
+        {
+          path: 'community/admin/accept-invite',
+          name: 'community-admin-accept-invite',
+          component: () => import('@/views/CommunityAcceptInviteView.vue'),
+          meta: { title: '接受管理角色邀请' },
+        },
         { path: 'placeholder/community', redirect: '/community' },
         {
           path: 'placeholder/:module',

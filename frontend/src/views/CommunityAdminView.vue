@@ -31,14 +31,17 @@ const size = 12
 const filter = ref('PENDING')
 const loading = ref(false)
 const acting = ref<string | null>(null)
-const isAdmin = computed(() => (userStore.user?.role || '').toUpperCase() === 'ADMIN')
+const isReviewer = computed(() =>
+  ['ADMIN', 'COMMUNITY_MODERATOR'].includes((userStore.user?.role || '').toUpperCase()),
+)
+const isAdminRole = computed(() => (userStore.user?.role || '').toUpperCase() === 'ADMIN')
 
 function isOwn(article: CommunityArticleSummary): boolean {
   return String(article.authorId) === String(userStore.user?.id ?? '')
 }
 
 async function load(): Promise<void> {
-  if (!isAdmin.value) return
+  if (!isReviewer.value) return
   loading.value = true
   try {
     const data = await communityApi.adminList({ page: page.value, size, status: filter.value })
@@ -53,7 +56,7 @@ async function load(): Promise<void> {
 }
 
 watch(
-  isAdmin,
+  isReviewer,
   (allowed) => {
     if (allowed) void load()
   },
@@ -157,10 +160,10 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
         <AppIcon name="arrow-left" :size="15" />返回社区
       </button>
 
-      <div v-if="!isAdmin" class="no-access">
+      <div v-if="!isReviewer" class="no-access">
         <span class="no-access-icon"><AppIcon name="shield" :size="28" /></span>
-        <h1>需要管理员权限</h1>
-        <p>审核台只对社区管理员开放。当前账号没有审核权限。</p>
+        <h1>需要审核权限</h1>
+        <p>审核台只对社区审核员与管理员开放。当前账号没有审核权限。</p>
         <el-button type="primary" round @click="router.push('/community')">返回社区</el-button>
       </div>
 
@@ -173,6 +176,15 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
           </div>
           <span class="admin-count">共 {{ total }} 篇</span>
         </header>
+
+        <div v-if="isAdminRole" class="governance-links">
+          <el-button round size="small" @click="router.push('/community/admin/governance')">
+            治理与审计
+          </el-button>
+          <el-button round size="small" @click="router.push('/community/admin/bootstrap')">
+            管理员初始化
+          </el-button>
+        </div>
 
         <div class="filter-row">
           <button
@@ -346,6 +358,13 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
   color: var(--at-text-muted);
   font-size: 12px;
   white-space: nowrap;
+}
+
+.governance-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .filter-row {
