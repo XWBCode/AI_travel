@@ -142,8 +142,8 @@ class OpenAICompatibleProvider(LLMProvider):
             "model": self._model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "stream": True,
-            # 生成结构化 JSON 时压低随机性，明显减少字段漂移
-            "temperature": 0.2 if json_mode else self._temperature,
+            # 生成结构化 JSON 时取温度 0，尽量消除字段漏写/结构漂移
+            "temperature": 0.0 if json_mode else self._temperature,
             "max_tokens": self._max_tokens,
         }
         if json_mode and self._json_mode_supported:

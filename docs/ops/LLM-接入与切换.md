@@ -124,6 +124,11 @@ LLM_MAX_TOKENS=8192
   真实模型下 `verify_plan_edit.py` 17/17 通过。
 - 启动请用 `scripts/dev/start-local.ps1 python`（或按 [本地开发启动与排障](./本地开发启动与排障.md)
   手动加载根 `.env` + `backend-ai/.env`），不要只加载根 `.env`，否则会丢失和风天气配置。
+- JSON 模式（`json_mode=true`）使用 `temperature=0.0`；计划提示词骨架中的每个 FactField
+  已直接写出完整七键，避免模型用占位符展开时漏键。`json_object` 只保证 JSON 语法，
+  契约校验仍可能拒绝模型偶发的漏键/违规输出（设计上不自动修复、不自动重试）。
+  2026-12-30 一次真实 UI 拒绝（漏 `expiresAt`）的定位与修复见
+  [排查与修复报告](../acceptance/2026-12-30-真实模型计划校验失败-排查与修复.md)。
 - 密钥曾在对话中出现明文：按 §5 视同已暴露，建议到 DeepSeek 平台轮换；轮换后仅需更新根
   `.env` 的 `LLM_API_KEY` 并重启 Python。
 - 证据与回归见

@@ -50,6 +50,7 @@ def test_captures_finish_reason_from_sse(monkeypatch):
     还是该让用户重试。这是 BUG-009 的判别依据。
     """
     import asyncio
+    import json
 
     import httpx
 
@@ -61,7 +62,10 @@ def test_captures_finish_reason_from_sse(monkeypatch):
         "data: [DONE]\n\n"
     ).encode()
 
+    captured: dict = {}
+
     def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body)
 
     real_client = httpx.AsyncClient
@@ -80,3 +84,6 @@ def test_captures_finish_reason_from_sse(monkeypatch):
     text = asyncio.run(run())
     assert text == '{"a": 1'
     assert provider.last_finish_reason == "length"
+    # 结构化 JSON 请求用温度 0，压低字段漏写/漂移的概率
+    assert captured["temperature"] == 0.0
+    assert captured["response_format"] == {"type": "json_object"}

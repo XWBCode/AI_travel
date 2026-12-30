@@ -114,10 +114,17 @@ _PLAN_PROMPT_HEAD = """你是「AI 旅行助手」的计划编译器。你的唯
   "unverifiedFieldCount": 0
 }
 
-其中 {事实字段A} 必须原样展开为下面这七个键，一个都不能多也不能少：
+以上骨架里每个事实字段位置已经是完整的七键对象（包括 `transportSegments[].distance`）。
+输出时每个适用位置都必须逐字保留下面这七个键，一个都不能多也不能少——
+尤其 `fetchedAt` / `expiresAt` 即使值为 null 也必须写出键，不允许省略：
 {"value": null, "display": "待核实", "source": "NONE", "verified": false, "fetchedAt": null, "expiresAt": null, "note": "未接入实时数据源"}
 
 """
+
+# 骨架中每个 `{事实字段A}` 直接展开成完整的七键对象，而不是让模型看到占位符后自行替换。
+# 占位符写法会让长 JSON 输出时偶发漏键（2026-12-30 实跑：transportSegments[].distance 漏了 expiresAt）。
+_FACT_FIELD_JSON = '{"value": null, "display": "待核实", "source": "NONE", "verified": false, "fetchedAt": null, "expiresAt": null, "note": "未接入实时数据源"}'
+_PLAN_PROMPT_HEAD = _PLAN_PROMPT_HEAD.replace("{事实字段A}", _FACT_FIELD_JSON)
 
 # 「硬性规则」整段由 contracts/travel-plan/plan_rules_v1.json 渲染，禁止在这里手写。
 # 手写过两次的结果：BUG-008（七键形状没写全 fetchedAt/expiresAt）、

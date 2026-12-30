@@ -51,6 +51,15 @@ def test_prompt_uses_rendered_rules_verbatim():
     assert PLAN_SYSTEM_PROMPT.count("## 硬性规则") == 1, "硬性规则段出现了多次，可能残留了手写副本"
 
 
+def test_plan_prompt_skeleton_inlines_full_fact_field():
+    """骨架里的每个 FactField 都直接展开七键，避免模型看到占位符后漏写空键。"""
+    assert "{事实字段A}" not in PLAN_SYSTEM_PROMPT
+    full_fact = ('"value": null, "display": "待核实", "source": "NONE", "verified": false, '
+                 '"fetchedAt": null, "expiresAt": null, "note": "未接入实时数据源"')
+    # 8 个骨架事实字段位置 + 底部说明 1 份完整示例
+    assert PLAN_SYSTEM_PROMPT.count(full_fact) >= 9
+
+
 def test_rules_are_complete():
     """清单自身：id 唯一、有编号、有文本、有 why。"""
     doc = load_rules()
