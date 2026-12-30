@@ -12,6 +12,7 @@ import {
   staleText,
   toRows,
 } from '@/utils/weather'
+import AppIcon from '@/components/AppIcon.vue'
 
 /**
  * 计划天气条（M3-1）。
@@ -57,7 +58,7 @@ const note = computed(() => cityNote(props.weather))
 <template>
   <div class="weather" :class="{ degraded }">
     <div class="weather-head">
-      <span class="weather-title">天气</span>
+      <span class="weather-title"><AppIcon name="sun" :size="17" /> 天气</span>
       <span v-if="!degraded" class="weather-scope">按行程日期逐日显示</span>
     </div>
 
@@ -226,6 +227,121 @@ const note = computed(() => cityNote(props.weather))
   color: var(--at-primary);
   font-size: 13px;
   cursor: pointer;
+}
+
+.degrade-action:hover {
+  text-decoration: underline;
+}
+</style>
+
+<style scoped>
+/* ── Airbnb 风格天气条（2026-12-30） ────────────────────────── */
+.weather {
+  margin: 20px 0 0;
+  padding: 20px 22px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: var(--at-surface-soft);
+}
+
+.weather-head {
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.weather-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--at-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.weather-title .app-icon {
+  color: var(--at-primary);
+}
+
+.weather-scope {
+  color: var(--at-text-muted);
+  font-size: 12px;
+}
+
+.weather-days {
+  gap: 8px;
+}
+
+.weather-day {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--at-text);
+  font-size: 13px;
+}
+
+.day-no {
+  min-width: 32px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--at-primary-light);
+  color: var(--at-primary);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.day-date {
+  color: var(--at-text-muted);
+  font-size: 12px;
+}
+
+.day-city {
+  font-weight: 600;
+}
+
+.day-temp {
+  font-weight: 600;
+}
+
+.day-rain,
+.day-wind {
+  color: var(--at-text-secondary);
+  font-size: 12px;
+}
+
+.weather-foot {
+  margin-top: 12px;
+  color: var(--at-text-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.weather-stale {
+  color: var(--at-warn-text);
+}
+
+.source-link {
+  color: var(--at-text-secondary);
+}
+
+.source-link:hover {
+  color: var(--at-primary);
+}
+
+.weather-degrade {
+  color: var(--at-text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.degrade-action {
+  color: var(--at-primary);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .degrade-action:hover {

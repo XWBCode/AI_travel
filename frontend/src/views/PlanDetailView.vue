@@ -21,6 +21,7 @@ import PlanEditDialog from '@/components/PlanEditDialog.vue'
 import PlanStartDialog from '@/components/PlanStartDialog.vue'
 import PlanTodayPanel from '@/components/PlanTodayPanel.vue'
 import WeatherStrip from '@/components/WeatherStrip.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { canRollback, canRollbackTo, rollbackConfirmText, rollbackSuccessText, versionLabel } from '@/utils/rollback'
 import { groupUnverified } from '@/utils/planFacts'
 import { clientDate, defaultScheduleView } from '@/utils/today'
@@ -356,7 +357,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="detail-page" v-loading="loading">
     <div class="inner">
-      <button type="button" class="back" @click="goBack">← 返回</button>
+      <button type="button" class="back" @click="goBack">
+        <AppIcon name="arrow-left" :size="15" />
+        返回
+      </button>
 
       <template v-if="plan">
         <header class="head">
@@ -466,7 +470,7 @@ onBeforeUnmount(() => {
             :percentage="progressSummary.percent"
             :stroke-width="8"
             :show-text="false"
-            :color="progressSummary.percent === 100 ? '#12b76a' : '#2f6fed'"
+            :color="progressSummary.percent === 100 ? '#1f9d63' : '#ff385c'"
           />
         </div>
 
@@ -555,22 +559,24 @@ onBeforeUnmount(() => {
         <section v-if="plan.budget?.items?.length" class="block">
           <h2>预算</h2>
           <p v-if="plan.budget.note" class="block-note">{{ plan.budget.note }}</p>
-          <table class="budget">
-            <thead>
-              <tr>
-                <th>类别</th>
-                <th>金额</th>
-                <th>说明</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(item, i) in plan.budget.items" :key="i">
-                <td>{{ item.label }}</td>
-                <td><FactBadge :field="item.amount" /></td>
-                <td class="budget-note">{{ item.note || '—' }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="budget">
+              <thead>
+                <tr>
+                  <th>类别</th>
+                  <th>金额</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, i) in plan.budget.items" :key="i">
+                  <td>{{ item.label }}</td>
+                  <td><FactBadge :field="item.amount" /></td>
+                  <td class="budget-note">{{ item.note || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section v-if="plan.risks?.length || plan.aiNote" class="block">
@@ -1164,5 +1170,577 @@ onBeforeUnmount(() => {
   margin: 10px 0 0;
   font-size: 12px;
   color: #a8b1bd;
+}
+</style>
+
+<style scoped>
+/* ── Airbnb 风格行程详情（2026-12-30） ───────────────────────── */
+.detail-page {
+  padding: 28px 32px 64px;
+  background: var(--at-canvas);
+}
+
+.inner {
+  max-width: 1080px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+.back:hover {
+  background: #ffffff;
+  color: var(--at-primary);
+  box-shadow: var(--at-shadow);
+}
+
+.head {
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-bottom: 0;
+  padding: 28px 32px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 96% 4%, rgba(255, 214, 221, 0.62) 0, rgba(255, 214, 221, 0) 30%),
+    linear-gradient(135deg, #fff7f7 0%, #fffaf6 52%, #ffffff 100%);
+}
+
+.title-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.title-row h1 {
+  color: var(--at-text);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.6px;
+}
+
+.status {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--at-surface-strong);
+  color: var(--at-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.status.draft {
+  background: var(--at-primary-light);
+  color: var(--at-primary);
+}
+
+.status.confirmed,
+.status.in_progress {
+  background: var(--at-primary);
+  color: #ffffff;
+}
+
+.status.completed {
+  background: #e9f6ee;
+  color: var(--at-success);
+}
+
+.version {
+  color: var(--at-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.meta {
+  gap: 10px 20px;
+  margin-top: 16px;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.meta-item .k {
+  margin-right: 0;
+  color: var(--at-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.meta-item .v {
+  color: var(--at-text);
+  font-weight: 500;
+}
+
+.head-ops {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.notice {
+  gap: 4px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--at-warn-border);
+  border-radius: 16px;
+  background: var(--at-warn-bg);
+  color: var(--at-warn-text);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.notice span {
+  color: var(--at-warn-text);
+}
+
+.notice-title {
+  color: #6e4d12;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.notice-toggle {
+  margin-top: 2px;
+  color: #805a17;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.notice-toggle:hover {
+  color: var(--at-primary);
+  text-decoration: underline;
+}
+
+.fact-list {
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ead9bd;
+}
+
+.notice .fact-name {
+  color: #6e4d12;
+}
+
+.notice .fact-count {
+  color: #805a17;
+}
+
+.notice .fact-eg {
+  color: #8f7244;
+}
+
+.missing {
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--at-surface-soft);
+  color: var(--at-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.missing-label {
+  color: var(--at-text-secondary);
+  font-weight: 500;
+}
+
+.missing-item {
+  padding: 3px 10px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--at-text);
+}
+
+.missing-hint {
+  margin-left: 0;
+  color: var(--at-text-muted);
+}
+
+.block {
+  margin-top: 40px;
+}
+
+.block-head {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.block h2,
+.block-head h2 {
+  margin: 0;
+  color: var(--at-text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.3px;
+}
+
+.block-note {
+  margin: 0 0 14px;
+  color: var(--at-text-secondary);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.switch {
+  padding: 4px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 999px;
+  background: var(--at-surface-soft);
+}
+
+.switch button {
+  padding: 7px 16px;
+  border-radius: 999px;
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.switch button.on {
+  background: #ffffff;
+  color: var(--at-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.day {
+  padding: 20px 22px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.day + .day {
+  margin-top: 14px;
+}
+
+.day-head {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--at-border-soft);
+}
+
+.day-index {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--at-primary-light);
+  color: var(--at-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.day-city {
+  color: var(--at-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.day-theme {
+  color: var(--at-text-secondary);
+  font-size: 13px;
+}
+
+.item {
+  gap: 16px;
+  padding: 14px 8px;
+  border-radius: 12px;
+  transition: background 0.15s ease;
+}
+
+.item + .item {
+  border-top: 1px solid var(--at-border-soft);
+}
+
+.item.clickable:hover {
+  background: var(--at-surface-soft);
+}
+
+.item.next::before {
+  left: -10px;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  background: var(--at-primary);
+}
+
+.item.done .item-title {
+  color: var(--at-text-muted);
+}
+
+.item-time {
+  width: 64px;
+  color: var(--at-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.item-time .end {
+  margin-top: 2px;
+  color: var(--at-text-muted);
+  font-weight: 400;
+}
+
+.item-title {
+  color: var(--at-text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.item-facts {
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+
+.item-note {
+  margin-top: 8px;
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.day-empty {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px dashed var(--at-border);
+  border-radius: 14px;
+  background: var(--at-surface-soft);
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.track {
+  margin-top: 20px;
+  padding: 18px 22px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.track-head {
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.track-title {
+  color: var(--at-text);
+  font-weight: 600;
+}
+
+.track-count {
+  color: var(--at-text-secondary);
+}
+
+.track-all {
+  color: var(--at-success);
+  font-size: 12px;
+}
+
+.table-wrap {
+  overflow: hidden;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.budget {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.budget th {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--at-border-soft);
+  background: var(--at-surface-soft);
+  color: var(--at-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.budget td {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--at-border-soft);
+  color: var(--at-text);
+}
+
+.budget tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.budget-note {
+  color: var(--at-text-secondary) !important;
+}
+
+.risks {
+  margin: 0;
+  padding: 18px 22px 18px 38px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.risks + .block-note {
+  margin-top: 14px;
+}
+
+.versions {
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.versions li {
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--at-border-soft);
+}
+
+.versions li:last-child {
+  border-bottom: none;
+}
+
+.v-no {
+  width: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v-note {
+  color: var(--at-text-secondary);
+}
+
+.v-time {
+  color: var(--at-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.versions li.current {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 0;
+  background: #fff8f9;
+}
+
+.v-rollback {
+  padding: 6px 14px;
+  border: 1px solid var(--at-border);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--at-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.v-rollback:hover:not(:disabled) {
+  border-color: var(--at-text);
+  background: var(--at-text);
+  color: #ffffff;
+}
+
+.v-current {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--at-text);
+  color: #ffffff;
+  font-size: 11px;
+}
+
+.v-hint {
+  margin-top: 12px;
+  color: var(--at-text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .detail-page {
+    padding: 16px 14px 48px;
+  }
+
+  .head {
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .title-row h1 {
+    font-size: 23px;
+  }
+
+  .block {
+    margin-top: 32px;
+  }
+
+  .block h2,
+  .block-head h2 {
+    font-size: 20px;
+  }
+
+  .day {
+    padding: 16px 14px;
+    border-radius: 18px;
+  }
+
+  .item {
+    gap: 10px;
+    padding: 12px 4px;
+  }
+
+  .item-time {
+    width: 52px;
+    font-size: 12px;
+  }
+
+  .versions li {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 12px 14px;
+  }
+
+  .v-time {
+    width: 100%;
+  }
 }
 </style>

@@ -84,3 +84,53 @@ p {
   color: #a8b1bd;
 }
 </style>
+
+<style scoped>
+.placeholder {
+  padding: 24px;
+  background: var(--at-canvas);
+}
+
+.card {
+  position: relative;
+  max-width: 480px;
+  padding: 44px 38px 38px;
+  overflow: hidden;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(255, 214, 221, 0.55) 0, rgba(255, 214, 221, 0) 36%),
+    #ffffff;
+  box-shadow: var(--at-shadow);
+}
+
+.badge {
+  margin-bottom: 16px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--at-primary-light);
+  color: var(--at-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+h2 {
+  margin: 0 0 10px;
+  color: var(--at-text);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+p {
+  margin: 0 0 18px;
+  color: var(--at-text-secondary);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.phase {
+  color: var(--at-text-muted);
+  font-size: 12px;
+}
+</style>

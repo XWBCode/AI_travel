@@ -61,3 +61,27 @@ const tip = computed(
   background: #fdf3e0;
 }
 </style>
+
+<style scoped>
+.fact {
+  gap: 5px;
+  color: var(--at-text-secondary);
+  font-size: 12px;
+}
+
+.fact-label {
+  color: var(--at-text-muted);
+}
+
+.fact-value {
+  color: var(--at-text);
+}
+
+.fact.unverified .fact-value {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--at-warn-bg);
+  color: var(--at-warn-text);
+  font-size: 11.5px;
+}
+</style>

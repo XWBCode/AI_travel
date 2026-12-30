@@ -7,6 +7,7 @@ import { buildFollowUpReply, isFollowUpComplete, type FollowUpQuestion } from '@
 import { streamChat, type PlanIntentPayload, type StreamError } from '@/api/stream'
 import type { Id, MessageVO, SessionVO, TravelPlan } from '@/api/types'
 import PlanCard from '@/components/PlanCard.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { formatProgress } from '@/utils/planProgress'
 
 interface UiMessage {
@@ -82,9 +83,21 @@ function progressText(m: UiMessage): string {
 }
 
 const suggestions = [
-  '帮我规划一趟云南五日游，预算 5000，喜欢自然风景',
-  '从北京出发，周末去周边适合徒步的地方',
-  '第一次去日本，7 天，想兼顾城市和自然',
+  {
+    icon: 'map',
+    title: '云南 · 5 天慢旅行',
+    text: '帮我规划一趟云南五日游，预算 5000，喜欢自然风景',
+  },
+  {
+    icon: 'sun',
+    title: '周末去徒步',
+    text: '从北京出发，周末去周边适合徒步的地方',
+  },
+  {
+    icon: 'compass',
+    title: '第一次去日本',
+    text: '第一次去日本，7 天，想兼顾城市和自然',
+  },
 ]
 
 onMounted(loadSessions)
@@ -325,7 +338,14 @@ function useSuggestion(text: string): void {
   <div class="chat">
     <!-- 会话列表 -->
     <aside class="sessions">
-      <el-button class="new-btn" type="primary" plain @click="newSession">+ 新建对话</el-button>
+      <div class="sessions-head">
+        <span class="panel-eyebrow">对话记录</span>
+        <span class="sessions-count">{{ sessions.length }}</span>
+      </div>
+      <el-button class="new-btn" type="primary" round @click="newSession">
+        <AppIcon name="plus" :size="16" />
+        <span>新建对话</span>
+      </el-button>
       <div class="session-list">
         <div
           v-for="s in sessions"
@@ -348,16 +368,36 @@ function useSuggestion(text: string): void {
     <section class="panel">
       <div ref="scrollBox" class="messages" v-loading="loadingMessages">
         <div v-if="messages.length === 0" class="welcome">
+          <span class="welcome-eyebrow">
+            <AppIcon name="sparkles" :size="15" />
+            AI 行程规划
+          </span>
           <h2>想去哪里？</h2>
           <p>告诉我目的地、天数、预算和偏好，我来帮你把行程排明白。</p>
           <div class="suggestions">
-            <div v-for="s in suggestions" :key="s" class="suggestion" @click="useSuggestion(s)">
-              {{ s }}
-            </div>
+            <button
+              v-for="s in suggestions"
+              :key="s.text"
+              type="button"
+              class="suggestion"
+              @click="useSuggestion(s.text)"
+            >
+              <span class="suggestion-icon"><AppIcon :name="s.icon" :size="20" /></span>
+              <span class="suggestion-copy">
+                <strong>{{ s.title }}</strong>
+                <span>{{ s.text }}</span>
+              </span>
+              <AppIcon name="arrow-right" :size="16" class="suggestion-arrow" />
+            </button>
           </div>
         </div>
 
-        <div v-for="m in messages" :key="m.id" class="bubble-row" :class="m.role">
+        <div
+          v-for="m in messages"
+          :key="m.id"
+          class="bubble-row"
+          :class="[m.role, { 'with-plan': !!m.plan }]"
+        >
           <div class="avatar" :class="m.role">{{ m.role === 'user' ? '我' : 'AI' }}</div>
           <div class="bubble">
             <div
@@ -398,7 +438,7 @@ function useSuggestion(text: string): void {
             <span v-if="m.streaming" class="caret" />
             <div v-if="m.model" class="model-tag">{{ m.model }}</div>
             <div v-if="m.error" class="bubble-error">
-              <span class="err-icon">⚠️</span>
+              <AppIcon name="alert-triangle" :size="15" class="err-icon" />
               <span class="err-text">{{ m.error }}</span>
               <el-button
                 v-if="m.canRetry && !sending"
@@ -428,7 +468,14 @@ function useSuggestion(text: string): void {
         <div class="composer-actions">
           <span class="hint">Enter 发送 · Shift + Enter 换行</span>
           <el-button v-if="sending" @click="stop">停止生成</el-button>
-          <el-button type="primary" :loading="sending" :disabled="!input.trim()" @click="send">
+          <el-button
+            type="primary"
+            round
+            :loading="sending"
+            :disabled="!input.trim()"
+            @click="send"
+          >
+            <AppIcon v-if="!sending" name="send" :size="15" />
             发送
           </el-button>
         </div>
@@ -791,5 +838,531 @@ function useSuggestion(text: string): void {
   margin-right: auto;
   font-size: 11px;
   color: #a8b1bd;
+}
+</style>
+
+<style scoped>
+/* ── Airbnb 风格视觉重设计（2026-12-30） ─────────────────────── */
+.chat {
+  gap: 20px;
+  max-width: 1280px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 24px 32px 28px;
+  background: var(--at-canvas);
+}
+
+.sessions {
+  width: 276px;
+  padding: 20px 14px 14px;
+  border: none;
+  border-radius: 24px;
+  background: var(--at-surface-soft);
+}
+
+.sessions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 12px;
+}
+
+.panel-eyebrow {
+  color: var(--at-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sessions-count {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--at-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.new-btn {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.new-btn :deep(.app-icon) {
+  margin-right: 6px;
+}
+
+.session-list {
+  padding-right: 2px;
+}
+
+.session-item {
+  padding: 12px 14px;
+  margin-bottom: 6px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.session-item:hover {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.session-item.active {
+  border-color: var(--at-border-soft);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.session-title {
+  color: var(--at-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.session-meta {
+  margin-top: 6px;
+  color: var(--at-text-muted);
+  font-size: 11px;
+}
+
+.del:hover {
+  color: var(--at-error);
+}
+
+.empty-sessions {
+  padding: 26px 12px;
+  color: var(--at-text-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.panel {
+  border: 1px solid var(--at-border-soft);
+  border-radius: 24px;
+  background: var(--at-canvas);
+  overflow: hidden;
+}
+
+.messages {
+  padding: 36px 44px 24px;
+}
+
+.welcome {
+  max-width: 900px;
+  margin: 7vh auto 0;
+  text-align: center;
+}
+
+.welcome-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--at-primary-light);
+  color: var(--at-primary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.welcome h2 {
+  margin: 0 0 10px;
+  color: var(--at-text);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -1px;
+}
+
+.welcome p {
+  max-width: 560px;
+  margin: 0 auto;
+  color: var(--at-text-secondary);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.suggestions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 34px;
+}
+
+.suggestion {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 18px 18px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.suggestion:hover {
+  transform: translateY(-2px);
+  border-color: transparent;
+  background: #ffffff;
+  box-shadow: var(--at-shadow);
+}
+
+.suggestion-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--at-primary);
+}
+
+.suggestion-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 16px;
+}
+
+.suggestion-copy strong {
+  color: var(--at-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.suggestion-copy span {
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.suggestion-arrow {
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  color: var(--at-text-muted);
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.suggestion:hover .suggestion-arrow {
+  color: var(--at-primary);
+  transform: translateX(2px);
+}
+
+.bubble-row {
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 820px;
+  margin: 0 auto 26px;
+}
+
+.bubble-row.user {
+  flex-direction: row-reverse;
+}
+
+.avatar {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.avatar.assistant {
+  background: var(--at-text);
+  color: #ffffff;
+}
+
+.avatar.user {
+  background: var(--at-primary-light);
+  color: var(--at-primary);
+}
+
+.bubble {
+  width: fit-content;
+  max-width: 100%;
+  padding: 14px 18px;
+  border: 1px solid transparent;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+}
+
+.user .bubble {
+  border-color: transparent;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--at-primary);
+  color: #ffffff;
+}
+
+.bubble-row.with-plan .bubble {
+  width: 100%;
+  padding: 16px;
+  border-radius: 20px;
+}
+
+.plain {
+  color: inherit;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.plain.muted {
+  color: var(--at-text-muted);
+  font-size: 13px;
+}
+
+.model-tag {
+  margin-top: 10px;
+  color: var(--at-text-muted);
+  font-size: 11px;
+}
+
+.caret {
+  background: var(--at-primary);
+}
+
+.plan-progress {
+  margin-top: 10px;
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+}
+
+.spinner {
+  border-color: var(--at-border);
+  border-top-color: var(--at-primary);
+}
+
+.followup {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--at-border-soft);
+}
+
+.followup-q {
+  color: var(--at-text-secondary);
+  font-size: 13px;
+}
+
+.followup-chip {
+  padding: 7px 14px;
+  border: 1px solid var(--at-border);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--at-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.followup-chip:hover:not(:disabled) {
+  border-color: var(--at-text);
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+}
+
+.followup-chip.picked {
+  border-color: var(--at-text);
+  background: var(--at-text);
+  color: #ffffff;
+}
+
+.followup-tip {
+  color: var(--at-text-muted);
+  font-size: 12px;
+}
+
+.bubble-error {
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #ffd6dd;
+  border-radius: 12px;
+  background: var(--at-error-soft);
+  color: var(--at-error);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.err-icon {
+  margin-top: 1px;
+  color: var(--at-error);
+}
+
+.retry-btn {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.composer {
+  margin: 0 26px 24px;
+  padding: 8px 10px 8px 22px;
+  border: 1px solid var(--at-border);
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.composer :deep(.el-textarea__inner) {
+  min-height: 52px !important;
+  padding: 10px 0 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none !important;
+  color: var(--at-text);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.composer-actions {
+  margin-top: 6px;
+  padding: 0 2px 2px 0;
+  gap: 8px;
+}
+
+.composer-actions .el-button.is-round {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+
+.composer-actions .el-button.is-round :deep(.app-icon) {
+  margin-right: 6px;
+}
+
+.hint {
+  color: var(--at-text-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .chat {
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .sessions {
+    width: 222px;
+  }
+
+  .messages {
+    padding: 24px 24px 18px;
+  }
+
+  .welcome h2 {
+    font-size: 28px;
+  }
+
+  .suggestions {
+    grid-template-columns: 1fr;
+    max-width: 440px;
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  .composer {
+    margin: 0 14px 14px;
+  }
+}
+
+@media (max-width: 700px) {
+  .chat {
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .sessions {
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: 170px;
+    padding: 12px;
+    border-radius: 18px;
+  }
+
+  .sessions-head {
+    padding: 0 2px 8px;
+  }
+
+  .new-btn {
+    height: 38px;
+    margin-bottom: 8px;
+  }
+
+  .session-list {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+  }
+
+  .session-item {
+    flex: 0 0 auto;
+    min-width: 156px;
+    margin-bottom: 0;
+  }
+
+  .empty-sessions {
+    padding: 6px 4px;
+    text-align: left;
+  }
+
+  .panel {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .messages {
+    padding: 18px 14px;
+  }
+
+  .welcome {
+    margin-top: 3vh;
+  }
+
+  .welcome h2 {
+    font-size: 26px;
+  }
+
+  .bubble-row {
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .composer {
+    margin: 0 10px 10px;
+    padding: 4px 8px 4px 16px;
+  }
+
+  .hint {
+    display: none;
+  }
 }
 </style>

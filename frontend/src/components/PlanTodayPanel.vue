@@ -98,7 +98,7 @@ function toggle(item: ProgressItem): void {
         :percentage="today.percent"
         :stroke-width="6"
         :show-text="false"
-        :color="today.percent === 100 ? '#12b76a' : '#2f6fed'"
+        :color="today.percent === 100 ? '#1f9d63' : '#ff385c'"
       />
     </div>
   </div>
@@ -310,5 +310,158 @@ function toggle(item: ProgressItem): void {
   font-size: 12px;
   color: var(--at-text-secondary);
   font-variant-numeric: tabular-nums;
+}
+</style>
+
+<style scoped>
+.today {
+  padding: 20px 22px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.head {
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--at-border-soft);
+}
+
+.head-left {
+  align-items: baseline;
+  gap: 10px;
+}
+
+.phase {
+  color: var(--at-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.date {
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+}
+
+.count {
+  color: var(--at-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.unanchored {
+  color: var(--at-text-secondary);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.unanchored .weak {
+  color: var(--at-text-muted);
+}
+
+.cta {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--at-primary);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.cta:hover {
+  background: var(--at-primary-active);
+}
+
+.card-head {
+  gap: 10px;
+  padding: 14px 0 6px;
+}
+
+.city {
+  color: var(--at-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.theme {
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+}
+
+.sub {
+  color: var(--at-success);
+  font-size: 12px;
+}
+
+.item {
+  gap: 14px;
+  padding: 12px 4px;
+  border-radius: 12px;
+}
+
+.item + .item {
+  border-top: 1px solid var(--at-border-soft);
+}
+
+.item.clickable:hover {
+  background: var(--at-surface-soft);
+}
+
+.item.next::before {
+  left: -8px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  background: var(--at-primary);
+}
+
+.item.done .title {
+  color: var(--at-text-muted);
+}
+
+.time {
+  color: var(--at-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.time .end {
+  margin-top: 2px;
+  color: var(--at-text-muted);
+  font-weight: 400;
+}
+
+.title {
+  color: var(--at-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.note {
+  margin-top: 6px;
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.empty {
+  border-color: var(--at-border);
+  border-radius: 14px;
+  background: var(--at-surface-soft);
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.overall {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--at-border-soft);
+}
+
+.overall-text {
+  color: var(--at-text-secondary);
+  font-size: 12px;
 }
 </style>

@@ -356,3 +356,109 @@ onUnmounted(() => {
   border-top: 1px solid var(--at-border);
 }
 </style>
+
+<style scoped>
+.bell {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+}
+
+.bell:hover {
+  background: var(--at-border-soft);
+  color: var(--at-text);
+}
+
+.bell.has-unread {
+  color: var(--at-primary);
+}
+
+.badge {
+  top: -2px;
+  right: -2px;
+  min-width: 17px;
+  height: 17px;
+  border: 2px solid #ffffff;
+  background: var(--at-primary);
+  font-size: 9px;
+  line-height: 13px;
+}
+
+.panel {
+  margin: -6px;
+}
+
+.panel-head {
+  padding: 10px 10px 10px;
+  border-bottom: 1px solid var(--at-border-soft);
+}
+
+.panel-title {
+  color: var(--at-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.empty {
+  color: var(--at-text-secondary);
+  font-size: 12.5px;
+}
+
+.empty-hint {
+  color: var(--at-text-muted);
+}
+
+.item {
+  gap: 10px;
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--at-border-soft);
+  border-radius: 10px;
+}
+
+.item:hover {
+  background: var(--at-surface-soft);
+}
+
+.dot-icon {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  font-size: 11px;
+  line-height: 24px;
+  background: var(--at-primary-light);
+  color: var(--at-primary);
+}
+
+.item-title {
+  color: var(--at-text-secondary);
+  font-size: 13px;
+}
+
+.item.unread .item-title {
+  color: var(--at-text);
+  font-weight: 500;
+}
+
+.unread-dot {
+  background: var(--at-primary);
+}
+
+.item-text {
+  color: var(--at-text-secondary);
+  font-size: 12px;
+}
+
+.item-time {
+  color: var(--at-text-muted);
+  font-size: 11px;
+}
+
+.panel-foot {
+  padding: 10px 10px 4px;
+  border-top: 1px solid var(--at-border-soft);
+  color: var(--at-text-muted);
+  font-size: 11px;
+}
+</style>
