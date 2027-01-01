@@ -7,6 +7,7 @@ import type { CommunityArticleDetail, CommunityComment, ModerationTargetType } f
 import { useUserStore } from '@/store/user'
 import AppIcon from '@/components/AppIcon.vue'
 import CommunityReportDialog from '@/components/CommunityReportDialog.vue'
+import { moderationHitText, reportRiskClass, reportRiskLabel } from '@/utils/moderation'
 import {
   communityInitial,
   communityStatusClass,
@@ -31,6 +32,8 @@ const commentsPage = ref(1)
 const commentSize = 20
 const commentInput = ref('')
 const commenting = ref(false)
+
+const pendingNotice = ref('')
 
 const reportVisible = ref(false)
 const reportTarget = ref<{ type: ModerationTargetType; id: string; label: string }>({
@@ -62,6 +65,7 @@ function canDeleteComment(c: CommunityComment): boolean {
 async function loadArticle(): Promise<void> {
   loading.value = true
   notFound.value = false
+  pendingNotice.value = ''
   try {
     article.value = await communityApi.detail(articleId.value)
     await loadComments(true)
@@ -141,9 +145,15 @@ async function submitComment(): Promise<void> {
   if (!article.value || !content || commenting.value) return
   commenting.value = true
   try {
-    await communityApi.addComment(article.value.id, content)
+    const created = await communityApi.addComment(article.value.id, content)
     commentInput.value = ''
-    ElMessage.success('评论已发布')
+    if (created.status === 'PENDING') {
+      pendingNotice.value = '评论已提交，命中辅助审核规则，待人工复核通过后展示。'
+      ElMessage.warning('评论已提交，等待人工复核')
+    } else {
+      pendingNotice.value = ''
+      ElMessage.success('评论已发布')
+    }
     await loadComments(true)
   } catch {
     // 拦截器统一提示
@@ -310,6 +320,17 @@ onMounted(loadArticle)
           </span>
         </div>
 
+        <div v-if="article.moderationHits?.length" class="aux-hint">
+          <span class="aux-head"><AppIcon name="alert-triangle" :size="13" />辅助提示（供参考，不构成处置）</span>
+          <span class="aux-risk" :class="reportRiskClass(article.moderationRiskLevel)">
+            {{ reportRiskLabel(article.moderationRiskLevel) }}
+          </span>
+          <span class="aux-version">规则 {{ article.moderationRuleVersion }}</span>
+          <ul class="aux-list">
+            <li v-for="(h, idx) in article.moderationHits" :key="`${h.code}-${idx}`">{{ moderationHitText(h) }}</li>
+          </ul>
+        </div>
+
         <header class="article-head">
           <div class="meta-row">
             <span class="category-pill">{{ article.category }}</span>
@@ -448,6 +469,9 @@ onMounted(loadArticle)
             </div>
           </div>
           <p v-else class="comments-disabled">文章发布后才会开放评论。</p>
+          <p v-if="pendingNotice" class="pending-notice">
+            <AppIcon name="clock" :size="14" />{{ pendingNotice }}
+          </p>
 
           <div v-loading="commentsLoading">
             <div v-if="!comments.length" class="comments-empty">还没有评论，来说第一句吧。</div>
@@ -914,6 +938,43 @@ onMounted(loadArticle)
   color: var(--at-text-secondary);
   font-size: 12.5px;
 }
+
+.pending-notice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid var(--at-warn-border);
+  border-radius: 14px;
+  background: var(--at-warn-bg);
+  color: var(--at-warn-text);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.aux-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--at-warn-border);
+  border-radius: 12px;
+  background: var(--at-warn-bg);
+  color: var(--at-warn-text);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.aux-head { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.aux-risk { padding: 2px 8px; border-radius: 999px; background: var(--at-surface-strong); color: var(--at-text-secondary); font-size: 11px; font-weight: 600; }
+.aux-risk.high { background: var(--at-error-soft); color: var(--at-error); }
+.aux-risk.medium { background: #fff3dd; color: #805a17; }
+.aux-version { font-size: 11px; opacity: 0.8; }
+.aux-list { flex-basis: 100%; margin: 2px 0 0; padding-left: 18px; }
+.aux-list li { margin: 2px 0; word-break: break-word; }
 
 .comments-empty {
   padding: 26px 16px;

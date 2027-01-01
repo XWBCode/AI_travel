@@ -16,6 +16,7 @@ public class ModerationAuditLog {
     public static final String ARTICLE_REJECT = "ARTICLE_REJECT";
     public static final String ARTICLE_TAKEDOWN = "ARTICLE_TAKEDOWN";
     public static final String ARTICLE_RESTORE = "ARTICLE_RESTORE";
+    public static final String COMMENT_APPROVE = "COMMENT_APPROVE";
     public static final String COMMENT_REMOVE = "COMMENT_REMOVE";
     public static final String COMMENT_RESTORE = "COMMENT_RESTORE";
     public static final String REPORT_DISMISS = "REPORT_DISMISS";

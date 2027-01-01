@@ -6,7 +6,9 @@ import {
   REPORT_REASONS,
   appealDeadlineText,
   appealStatusLabel,
+  commentStatusLabel,
   moderationActionLabel,
+  moderationHitText,
   moderationTargetLabel,
   reportDecisionLabel,
   reportDetailError,
@@ -51,8 +53,26 @@ check('未知申诉状态回退原值', appealStatusLabel('NEW_STATE'), 'NEW_STA
 check('审核动作：下架', moderationActionLabel('ARTICLE_TAKEDOWN'), '下架文章')
 check('审核动作：评论删除', moderationActionLabel('COMMENT_REMOVE'), '删除评论')
 check('审核动作：申诉复核', moderationActionLabel('APPEAL_REVIEW'), '申诉复核')
+check('审核动作：评论通过', moderationActionLabel('COMMENT_APPROVE'), '评论通过')
 check('对象类型：文章', moderationTargetLabel('ARTICLE'), '文章')
 check('对象类型：举报', moderationTargetLabel('REPORT'), '举报')
+
+// ---------- 评论状态与规则命中 ----------
+check('评论状态：待复核', commentStatusLabel('PENDING'), '待复核')
+check('评论状态：已发布', commentStatusLabel('PUBLISHED'), '已发布')
+check('评论状态：已驳回', commentStatusLabel('REJECTED'), '已驳回')
+check('未知评论状态回退原值', commentStatusLabel('ARCHIVED'), 'ARCHIVED')
+check(
+  '规则命中文案：名称+版本+证据',
+  moderationHitText({ code: 'CONTACT_PHONE', name: '联系方式（手机号）', ruleVersion: 'v1', evidence: '138****00' }),
+  '联系方式（手机号）（规则 v1）：138****00',
+)
+check(
+  '规则命中文案：无证据不拖尾',
+  moderationHitText({ code: 'FRAUD_SERVICE', name: '刷单、返现或非法代办', ruleVersion: 'v1', evidence: null }),
+  '刷单、返现或非法代办（规则 v1）',
+)
+check('规则命中文案：无名称回退 code', moderationHitText({ code: 'TEST_RULE', name: null, ruleVersion: null, evidence: '' }), 'TEST_RULE')
 
 // ---------- 举报说明校验 ----------
 check('OTHER 无说明被拒', reportDetailError('OTHER', '   '), '选择「其他」时请填写补充说明')

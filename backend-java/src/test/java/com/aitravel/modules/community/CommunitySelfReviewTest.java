@@ -9,6 +9,7 @@ import com.aitravel.modules.community.mapper.CommunityCommentMapper;
 import com.aitravel.modules.community.mapper.CommunityFavoriteMapper;
 import com.aitravel.modules.community.mapper.CommunityLikeMapper;
 import com.aitravel.modules.community.service.CommunityService;
+import com.aitravel.modules.moderation.service.ContentScreeningService;
 import com.aitravel.modules.moderation.service.ModerationRecorder;
 import com.aitravel.modules.plan.service.PlanService;
 import com.aitravel.modules.user.entity.User;
@@ -66,6 +67,8 @@ class CommunitySelfReviewTest {
     private PlanService planService;
     @Mock
     private ModerationRecorder moderationRecorder;
+    @Mock
+    private ContentScreeningService contentScreeningService;
     @InjectMocks
     private CommunityService service;
 

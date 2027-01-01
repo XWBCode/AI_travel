@@ -17,7 +17,10 @@ public class ModerationAction {
 
     public static final String ORIGIN_DIRECT = "DIRECT";
     public static final String ORIGIN_REPORT = "REPORT";
+    /** 人工驳回待审评论（S2-4）；处置记录来源 SCAN */
+    public static final String ORIGIN_SCAN = "SCAN";
 
+    public static final String BEFORE_PENDING = "PENDING";
     public static final String BEFORE_PUBLISHED = "PUBLISHED";
     public static final String AFTER_ARCHIVED = "ARCHIVED";
     public static final String BEFORE_VISIBLE = "VISIBLE";

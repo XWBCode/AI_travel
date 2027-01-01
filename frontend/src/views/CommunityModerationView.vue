@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { communityApi } from '@/api'
-import type { CommunityAppealAdminVO, CommunityReportAdminVO, ModerationAuditLogVO } from '@/api/types'
+import type { CommunityAppealAdminVO, CommunityReportAdminVO, ModerationAuditLogVO, PendingCommentVO } from '@/api/types'
 import { useUserStore } from '@/store/user'
 import AppIcon from '@/components/AppIcon.vue'
 import { formatCommunityTime } from '@/utils/community'
@@ -11,6 +11,7 @@ import {
   appealStatusClass,
   appealStatusLabel,
   moderationActionLabel,
+  moderationHitText,
   moderationTargetLabel,
   reportDecisionLabel,
   reportReasonLabel,
@@ -20,7 +21,7 @@ import {
   reportStatusLabel,
 } from '@/utils/moderation'
 
-type Tab = 'reports' | 'appeals' | 'audit'
+type Tab = 'reports' | 'appeals' | 'comments' | 'audit'
 type ReportDecision = 'DISMISS' | 'REMOVE_COMMENT' | 'TAKEDOWN_ARTICLE'
 type AppealDecision = 'UPHOLD' | 'OVERTURN'
 
@@ -48,6 +49,7 @@ const AUDIT_ACTION_OPTIONS = [
   { label: '文章驳回', value: 'ARTICLE_REJECT' },
   { label: '文章下架', value: 'ARTICLE_TAKEDOWN' },
   { label: '文章恢复', value: 'ARTICLE_RESTORE' },
+  { label: '评论通过', value: 'COMMENT_APPROVE' },
   { label: '评论删除', value: 'COMMENT_REMOVE' },
   { label: '评论恢复', value: 'COMMENT_RESTORE' },
   { label: '举报不受理', value: 'REPORT_DISMISS' },
@@ -70,6 +72,13 @@ const appealSize = 10
 const appealFilter = ref('PENDING_REVIEW')
 const appealsLoading = ref(false)
 const actingAppealId = ref<string | null>(null)
+
+const pendingComments = ref<PendingCommentVO[]>([])
+const pendingTotal = ref(0)
+const pendingPage = ref(1)
+const pendingSize = 10
+const pendingLoading = ref(false)
+const actingCommentId = ref<string | null>(null)
 
 const audits = ref<ModerationAuditLogVO[]>([])
 const auditTotal = ref(0)
@@ -116,6 +125,21 @@ async function loadAppeals(): Promise<void> {
   }
 }
 
+async function loadPendingComments(): Promise<void> {
+  if (!isReviewer.value) return
+  pendingLoading.value = true
+  try {
+    const data = await communityApi.pendingComments({ page: pendingPage.value, size: pendingSize })
+    pendingComments.value = data.records
+    pendingTotal.value = data.total
+  } catch {
+    pendingComments.value = []
+    pendingTotal.value = 0
+  } finally {
+    pendingLoading.value = false
+  }
+}
+
 async function loadAudit(): Promise<void> {
   if (!isReviewer.value) return
   auditLoading.value = true
@@ -140,6 +164,7 @@ function changeTab(next: Tab): void {
   tab.value = next
   if (next === 'reports') void loadReports()
   else if (next === 'appeals') void loadAppeals()
+  else if (next === 'comments') void loadPendingComments()
   else void loadAudit()
 }
 
@@ -170,6 +195,11 @@ function changeAppealPage(value: number): void {
 function changeAuditPage(value: number): void {
   auditPage.value = value
   void loadAudit()
+}
+
+function changePendingPage(value: number): void {
+  pendingPage.value = value
+  void loadPendingComments()
 }
 
 function changeAuditAction(): void {
@@ -264,6 +294,48 @@ async function reviewAppeal(appeal: CommunityAppealAdminVO, decision: AppealDeci
   }
 }
 
+async function approveComment(comment: PendingCommentVO): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      '通过后评论将立即公开，并计入文章评论数。辅助命中不等同于违规，请结合内容人工判断。',
+      '通过待审评论',
+      { type: 'info', confirmButtonText: '通过并发布', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  actingCommentId.value = comment.id
+  try {
+    await communityApi.reviewComment(comment.id, { decision: 'APPROVE' })
+    ElMessage.success('已通过并发布评论')
+    await loadPendingComments()
+  } catch {
+    // 拦截器统一提示（已被其他审核员复核等）
+  } finally {
+    actingCommentId.value = null
+  }
+}
+
+async function rejectComment(comment: PendingCommentVO): Promise<void> {
+  const note = await promptRequired(
+    '驳回并隐藏评论',
+    '驳回后评论不公开，评论作者可在 7 天内申诉。请填写驳回原因（必填）。',
+    '例如：评论包含站外导流或联系方式',
+    '驳回评论',
+  )
+  if (!note) return
+  actingCommentId.value = comment.id
+  try {
+    await communityApi.reviewComment(comment.id, { decision: 'REJECT', note })
+    ElMessage.success('已驳回并隐藏评论')
+    await loadPendingComments()
+  } catch {
+    // 拦截器统一提示
+  } finally {
+    actingCommentId.value = null
+  }
+}
+
 watch(
   isReviewer,
   (allowed) => {
@@ -303,6 +375,7 @@ watch(
         <div class="tabs">
           <button type="button" class="tab-btn" :class="{ active: tab === 'reports' }" @click="changeTab('reports')">举报队列</button>
           <button type="button" class="tab-btn" :class="{ active: tab === 'appeals' }" @click="changeTab('appeals')">申诉复核</button>
+          <button type="button" class="tab-btn" :class="{ active: tab === 'comments' }" @click="changeTab('comments')">评论复核</button>
           <button type="button" class="tab-btn" :class="{ active: tab === 'audit' }" @click="changeTab('audit')">审核记录</button>
         </div>
 
@@ -447,6 +520,66 @@ watch(
           </div>
         </template>
 
+        <!-- 评论复核（S2-4） -->
+        <template v-else-if="tab === 'comments'">
+          <div class="filter-row">
+            <span class="count-note" style="margin-left: 0">待人工复核评论（按提交时间从旧到新）</span>
+            <span class="count-note">共 {{ pendingTotal }} 条</span>
+          </div>
+          <div v-loading="pendingLoading" class="list-wrap">
+            <div v-if="!pendingLoading && pendingComments.length === 0" class="empty-box">
+              <span class="empty-icon"><AppIcon name="check-circle" :size="28" /></span>
+              <h2>没有待人工复核的评论</h2>
+              <p>命中高置信度规则的评论会出现在这里，等待审核员人工通过或驳回。</p>
+            </div>
+            <div v-else class="card-list">
+              <article v-for="c in pendingComments" :key="c.id" class="review-card">
+                <div class="review-meta">
+                  <span class="category-pill">待审评论</span>
+                  <span class="risk-pill" :class="reportRiskClass(c.riskLevel)">{{ reportRiskLabel(c.riskLevel) }}</span>
+                  <span class="status-pill pending">待人工复核</span>
+                  <span class="meta-time">提交于 {{ formatCommunityTime(c.createTime) }}</span>
+                </div>
+                <h2>{{ c.articleTitle || '文章已删除或不存在' }}</h2>
+                <p class="comment-content">{{ c.content }}</p>
+                <div class="context-row">
+                  <span>评论作者：{{ c.authorName || '—' }}</span>
+                  <span v-if="c.ruleVersion">规则版本：{{ c.ruleVersion }}</span>
+                  <span v-if="c.hits?.length">命中 {{ c.hits.length }} 条</span>
+                </div>
+                <div v-if="c.hits?.length" class="hit-list">
+                  <span class="hit-title">辅助命中（不构成最终处置）</span>
+                  <ul>
+                    <li v-for="(h, idx) in c.hits" :key="`${h.code}-${idx}`">{{ moderationHitText(h) }}</li>
+                  </ul>
+                </div>
+                <p v-if="c.reviewBlockedReason" class="own-flag">{{ c.reviewBlockedReason }}</p>
+                <div class="review-actions">
+                  <el-button
+                    round
+                    size="small"
+                    :loading="actingCommentId === c.id"
+                    :disabled="!c.canReview"
+                    @click="approveComment(c)"
+                  >通过并发布</el-button>
+                  <el-button
+                    type="danger"
+                    plain
+                    round
+                    size="small"
+                    :loading="actingCommentId === c.id"
+                    :disabled="!c.canReview"
+                    @click="rejectComment(c)"
+                  >驳回并隐藏</el-button>
+                </div>
+              </article>
+            </div>
+            <div v-if="pendingTotal > pendingSize" class="pager">
+              <el-pagination layout="prev, pager, next" :current-page="pendingPage" :page-size="pendingSize" :total="pendingTotal" @current-change="changePendingPage" />
+            </div>
+          </div>
+        </template>
+
         <!-- 审核记录 -->
         <template v-else>
           <div class="filter-row">
@@ -556,6 +689,34 @@ watch(
 .empty-box p, .no-access p { margin: 0 0 16px; color: var(--at-text-secondary); font-size: 13px; line-height: 1.7; }
 .pager { display: flex; justify-content: center; margin-top: 22px; }
 .audit-wrap { min-height: 200px; }
+
+.comment-content {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--at-border-soft);
+  border-radius: 14px;
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+  font-size: 13.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.hit-list {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--at-warn-border);
+  border-radius: 12px;
+  background: var(--at-warn-bg);
+  color: var(--at-warn-text);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.hit-title { display: block; margin-bottom: 4px; font-weight: 600; }
+.hit-list ul { margin: 0; padding-left: 18px; }
+.hit-list li { margin: 2px 0; word-break: break-word; }
 .audit-wrap :deep(.el-table) { border-radius: 16px; overflow: hidden; font-size: 12px; }
 .table-sub { color: var(--at-text-muted); font-size: 11px; }
 @media (max-width: 700px) {

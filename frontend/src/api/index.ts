@@ -6,6 +6,7 @@ import type {
   AppealReviewPayload,
   AuditVerifyVO,
   BootstrapStatus,
+  CommentReviewPayload,
   CommunityAppealAdminVO,
   CommunityAppealCreatePayload,
   CommunityAppealVO,
@@ -19,6 +20,7 @@ import type {
   CommunityReportPayload,
   CommunityReportVO,
   ModerationAuditLogVO,
+  PendingCommentVO,
   ResolveReportPayload,
   RoleChangePayload,
   RoleChangeVO,
@@ -378,6 +380,17 @@ export const communityApi = {
   reviewAppeal: (id: Id, payload: AppealReviewPayload) =>
     http
       .post<ApiResult<CommunityAppealAdminVO>>(`/community/admin/appeals/${id}/review`, payload)
+      .then((r) => r.data.data),
+
+  // ---------- 待审评论人工复核（M4-1 S2-4） ----------
+  pendingComments: (params: { page?: number; size?: number } = {}) =>
+    http
+      .get<ApiResult<PageResult<PendingCommentVO>>>('/community/admin/comments/pending', { params })
+      .then((r) => r.data.data),
+
+  reviewComment: (id: Id, payload: CommentReviewPayload) =>
+    http
+      .post<ApiResult<PendingCommentVO>>(`/community/admin/comments/${id}/review`, payload)
       .then((r) => r.data.data),
 
   moderationAudit: (params: { page?: number; size?: number; action?: string; targetType?: string } = {}) =>

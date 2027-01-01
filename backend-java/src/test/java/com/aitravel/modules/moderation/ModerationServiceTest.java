@@ -168,13 +168,13 @@ class ModerationServiceTest {
     void resolveReportBlocksInvolvedArticleAuthor() {
         bind(40L, "COMMUNITY_MODERATOR");
         CommunityReport pending = report(502L, "ARTICLE", 100L, 100L, 40L, "PENDING");
-        when(reportMapper.selectById(502L)).thenReturn(pending);
+        when(reportMapper.lockById(502L)).thenReturn(pending);
         when(articleMapper.selectRawById(100L))
                 .thenReturn(article(100L, 40L, CommunityArticle.PUBLISHED));
         BizException e = assertThrows(BizException.class,
                 () -> service.resolveReport(502L, resolveReq("DISMISS", "证据不足")));
         assertEquals(ErrorCode.MODERATION_CONFLICT_OF_INTEREST, e.getErrorCode());
-        verify(reportMapper, never()).lockPendingByTarget(any(), any());
+        verify(reportMapper, never()).selectPendingByTarget(any(), any());
         verify(reportMapper, never()).update(any(), any());
     }
 
@@ -188,8 +188,8 @@ class ModerationServiceTest {
         done.setResolution("证据不足");
         done.setHandledBy(30L);
         done.setHandledAt(LocalDateTime.now());
-        when(reportMapper.selectById(501L)).thenReturn(pending, done);
-        when(reportMapper.lockPendingByTarget("ARTICLE", 100L)).thenReturn(List.of(pending));
+        when(reportMapper.lockById(501L)).thenReturn(pending);
+        when(reportMapper.selectById(501L)).thenReturn(done);
         when(articleMapper.selectRawById(100L))
                 .thenReturn(article(100L, 40L, CommunityArticle.PUBLISHED));
         when(reportMapper.update(isNull(), any())).thenReturn(1);
@@ -215,8 +215,9 @@ class ModerationServiceTest {
         done.setResolution("违规");
         done.setHandledBy(30L);
         done.setHandledAt(LocalDateTime.now());
-        when(reportMapper.selectById(503L)).thenReturn(pending, done);
-        when(reportMapper.lockPendingByTarget("COMMENT", 200L)).thenReturn(List.of(pending));
+        when(reportMapper.lockById(503L)).thenReturn(pending);
+        when(reportMapper.selectPendingByTarget("COMMENT", 200L)).thenReturn(List.of(pending));
+        when(reportMapper.selectById(503L)).thenReturn(done);
         when(commentMapper.selectRawById(200L)).thenReturn(comment(200L, 100L, 40L, "违规评论", 0));
         when(articleMapper.selectRawById(100L))
                 .thenReturn(article(100L, 50L, CommunityArticle.PUBLISHED));
@@ -238,9 +239,9 @@ class ModerationServiceTest {
         verify(articleMapper).changeCommentCount(100L, -1);
         verify(recorder).createAction(eq(ModerationAction.COMMENT_REMOVE), eq("COMMENT"), eq(200L),
                 eq(100L), eq(40L), eq(30L), eq("REPORT"), eq(503L), eq("违规"),
-                eq("VISIBLE"), eq("REMOVED"), any(LocalDateTime.class));
+                eq("PUBLISHED"), eq("REMOVED"), any(LocalDateTime.class));
         verify(recorder).audit(eq(30L), eq(ModerationAuditLog.COMMENT_REMOVE), eq("COMMENT"),
-                eq(200L), eq(100L), eq(40L), eq("违规"), eq("VISIBLE"), eq("REMOVED"),
+                eq(200L), eq(100L), eq(40L), eq("违规"), eq("PUBLISHED"), eq("REMOVED"),
                 contains("reportId=503"));
         verify(recorder, times(2)).audit(eq(30L), any(), any(), any(), any(), any(), any(),
                 any(), any(), any());

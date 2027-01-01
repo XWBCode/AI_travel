@@ -62,6 +62,7 @@ const ACTION_LABELS: Record<string, string> = {
   ARTICLE_APPROVE: '通过文章',
   ARTICLE_REJECT: '驳回文章',
   ARTICLE_RESTORE: '恢复文章',
+  COMMENT_APPROVE: '评论通过',
   COMMENT_RESTORE: '恢复评论',
   REPORT_DISMISS: '举报不受理',
   REPORT_RESOLVE: '举报处置',
@@ -73,6 +74,12 @@ const TARGET_LABELS: Record<string, string> = {
   COMMENT: '评论',
   REPORT: '举报',
   APPEAL: '申诉',
+}
+
+const COMMENT_STATUS_LABELS: Record<string, string> = {
+  PENDING: '待复核',
+  PUBLISHED: '已发布',
+  REJECTED: '已驳回',
 }
 
 function labelOr(map: Record<string, string>, value?: string | null, fallback = '—'): string {
@@ -106,6 +113,27 @@ export function moderationActionLabel(action?: string | null): string {
 
 export function moderationTargetLabel(targetType?: string | null): string {
   return labelOr(TARGET_LABELS, targetType)
+}
+
+export function commentStatusLabel(status?: string | null): string {
+  return labelOr(COMMENT_STATUS_LABELS, status)
+}
+
+export function commentStatusClass(status?: string | null): string {
+  return (status || '').toLowerCase()
+}
+
+/** 一条规则命中的展示文案：规则名称（规则版本）：命中片段。 */
+export function moderationHitText(hit: {
+  code?: string | null
+  name?: string | null
+  ruleVersion?: string | null
+  evidence?: string | null
+}): string {
+  const name = hit.name || hit.code || '未知规则'
+  const version = hit.ruleVersion ? `（规则 ${hit.ruleVersion}）` : ''
+  const evidence = hit.evidence ? `：${hit.evidence}` : ''
+  return `${name}${version}${evidence}`
 }
 
 export function reportRiskClass(risk?: string | null): string {

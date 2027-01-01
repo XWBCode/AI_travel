@@ -90,7 +90,8 @@ public class ModerationService {
     private static final Set<String> AUDIT_ACTIONS = Set.of(
             ModerationAuditLog.ARTICLE_APPROVE, ModerationAuditLog.ARTICLE_REJECT,
             ModerationAuditLog.ARTICLE_TAKEDOWN, ModerationAuditLog.ARTICLE_RESTORE,
-            ModerationAuditLog.COMMENT_REMOVE, ModerationAuditLog.COMMENT_RESTORE,
+            ModerationAuditLog.COMMENT_APPROVE, ModerationAuditLog.COMMENT_REMOVE,
+            ModerationAuditLog.COMMENT_RESTORE,
             ModerationAuditLog.REPORT_DISMISS, ModerationAuditLog.REPORT_RESOLVE,
             ModerationAuditLog.APPEAL_REVIEW);
     private static final Set<String> AUDIT_TARGET_TYPES = Set.of(
@@ -143,7 +144,7 @@ public class ModerationService {
             targetUserId = article.getUserId();
         } else {
             CommunityComment comment = commentMapper.selectRawById(req.getTargetId());
-            if (comment == null || isDeleted(comment.getDeleted())) {
+            if (!isCommentPublished(comment)) {
                 throw new BizException(ErrorCode.COMMUNITY_REPORT_TARGET_INVALID);
             }
             CommunityArticle article = articleMapper.selectRawById(comment.getArticleId());
@@ -249,23 +250,18 @@ public class ModerationService {
             throw new BizException(ErrorCode.BAD_REQUEST, "decision 只能是 DISMISS、REMOVE_COMMENT 或 TAKEDOWN_ARTICLE");
         }
         String note = requiredText(req.getNote(), MAX_NOTE, "处理说明不能为空");
-        CommunityReport initial = reportMapper.selectById(reportId);
-        if (initial == null) {
+        // 只锁本次处理的单条举报：同一举报并发处理由行锁串行，第二个请求看到终态后返回 409。
+        // 其余同目标待处理举报在处置成功后用条件更新自动关闭；并发已被他人处理的跳过即可，
+        // 避免“先锁多条举报再互相等待”的死锁窗口。
+        CommunityReport chosen = reportMapper.lockById(reportId);
+        if (chosen == null) {
             throw new BizException(ErrorCode.COMMUNITY_REPORT_NOT_FOUND);
         }
-        TargetContext initialTarget = loadTarget(initial.getTargetType(), initial.getTargetId(), initial.getArticleId());
-        assertNotInvolvedInReport(actor, initial, initialTarget);
-        if (!CommunityReport.PENDING.equals(initial.getStatus())) {
+        if (!CommunityReport.PENDING.equals(chosen.getStatus())) {
             throw new BizException(ErrorCode.COMMUNITY_REPORT_STATE_INVALID);
         }
-        // 统一锁序：同一目标所有待处理举报按主键顺序加锁，避免并发处置同一对象互相死锁。
-        List<CommunityReport> pending = reportMapper.lockPendingByTarget(
-                initial.getTargetType(), initial.getTargetId());
-        CommunityReport chosen = pending.stream()
-                .filter(r -> Objects.equals(r.getId(), reportId)).findFirst().orElse(null);
-        if (chosen == null) {
-            throw new BizException(ErrorCode.COMMUNITY_REPORT_STATE_INVALID);
-        }
+        TargetContext initialTarget = loadTarget(chosen.getTargetType(), chosen.getTargetId(), chosen.getArticleId());
+        assertNotInvolvedInReport(actor, chosen, initialTarget);
         LocalDateTime now = LocalDateTime.now();
         String detail = "decision=" + decision + "; reasonCode=" + chosen.getReasonCode();
 
@@ -292,17 +288,17 @@ public class ModerationService {
             ModerationAction action = recorder.createAction(ModerationAction.COMMENT_REMOVE, COMMENT,
                     chosen.getTargetId(), chosen.getArticleId(), chosen.getTargetUserId(), actor.getId(),
                     ModerationAction.ORIGIN_REPORT, chosen.getId(), note,
-                    ModerationAction.BEFORE_VISIBLE, ModerationAction.AFTER_REMOVED, now);
+                    CommunityComment.PUBLISHED, ModerationAction.AFTER_REMOVED, now);
             recorder.audit(actor.getId(), ModerationAuditLog.COMMENT_REMOVE, ModerationAuditLog.TARGET_COMMENT,
                     chosen.getTargetId(), chosen.getArticleId(), chosen.getTargetUserId(), note,
-                    ModerationAction.BEFORE_VISIBLE, ModerationAction.AFTER_REMOVED,
+                    CommunityComment.PUBLISHED, ModerationAction.AFTER_REMOVED,
                     "origin=REPORT; reportId=" + chosen.getId() + "; actionId=" + action.getId());
             updateReportTerminal(chosen.getId(), CommunityReport.RESOLVED,
                     CommunityReport.DECISION_REMOVE_COMMENT, note, actor.getId(), now);
             recorder.audit(actor.getId(), ModerationAuditLog.REPORT_RESOLVE, ModerationAuditLog.TARGET_REPORT,
                     chosen.getId(), chosen.getArticleId(), chosen.getTargetUserId(), note,
                     CommunityReport.PENDING, CommunityReport.RESOLVED, detail);
-            closeOtherPending(pending, chosen.getId(), CommunityReport.DECISION_REMOVE_COMMENT, actor.getId(), now);
+            closeOtherPending(chosen, CommunityReport.DECISION_REMOVE_COMMENT, actor.getId(), now);
         } else {
             if (!ARTICLE.equals(chosen.getTargetType())) {
                 throw new BizException(ErrorCode.BAD_REQUEST, "只有文章举报可以执行下架文章");
@@ -330,7 +326,7 @@ public class ModerationService {
             recorder.audit(actor.getId(), ModerationAuditLog.REPORT_RESOLVE, ModerationAuditLog.TARGET_REPORT,
                     chosen.getId(), chosen.getArticleId(), chosen.getTargetUserId(), note,
                     CommunityReport.PENDING, CommunityReport.RESOLVED, detail);
-            closeOtherPending(pending, chosen.getId(), CommunityReport.DECISION_TAKEDOWN_ARTICLE, actor.getId(), now);
+            closeOtherPending(chosen, CommunityReport.DECISION_TAKEDOWN_ARTICLE, actor.getId(), now);
         }
         log.info("社区举报处理完成 reportId={} decision={} actorId={}", reportId, decision, actor.getId());
         CommunityReport updated = reportMapper.selectById(reportId);
@@ -512,7 +508,7 @@ public class ModerationService {
                 recorder.audit(reviewer.getId(), ModerationAuditLog.COMMENT_RESTORE,
                         ModerationAuditLog.TARGET_COMMENT, appeal.getTargetId(), appeal.getArticleId(),
                         action.getTargetUserId(), note, ModerationAction.AFTER_REMOVED,
-                        ModerationAction.BEFORE_VISIBLE,
+                        CommunityComment.PUBLISHED,
                         "appealId=" + appeal.getId() + "; actionId=" + action.getId());
             }
         }
@@ -676,7 +672,7 @@ public class ModerationService {
     private boolean isCommentActionable(TargetContext target) {
         CommunityComment comment = target.comment();
         CommunityArticle article = target.article();
-        return comment != null && !isDeleted(comment.getDeleted())
+        return isCommentPublished(comment)
                 && article != null && !isDeleted(article.getDeleted())
                 && CommunityArticle.PUBLISHED.equals(article.getStatus());
     }
@@ -692,14 +688,22 @@ public class ModerationService {
         }
         if (COMMENT.equals(action.getTargetType())) {
             CommunityComment comment = commentMapper.selectRawById(action.getTargetId());
-            return comment != null && isDeleted(comment.getDeleted());
+            return comment != null && (isDeleted(comment.getDeleted())
+                    || CommunityComment.REJECTED.equals(comment.getStatus()));
         }
         return false;
     }
 
     private void updateReportTerminal(Long id, String status, String decision, String resolution,
                                       Long handledBy, LocalDateTime now) {
-        int updated = reportMapper.update(null, Wrappers.<CommunityReport>lambdaUpdate()
+        if (tryUpdateReportTerminal(id, status, decision, resolution, handledBy, now) != 1) {
+            throw new BizException(ErrorCode.COMMUNITY_REPORT_STATE_INVALID);
+        }
+    }
+
+    private int tryUpdateReportTerminal(Long id, String status, String decision, String resolution,
+                                        Long handledBy, LocalDateTime now) {
+        return reportMapper.update(null, Wrappers.<CommunityReport>lambdaUpdate()
                 .eq(CommunityReport::getId, id)
                 .eq(CommunityReport::getStatus, CommunityReport.PENDING)
                 .set(CommunityReport::getStatus, status)
@@ -709,23 +713,26 @@ public class ModerationService {
                 .set(CommunityReport::getHandledBy, handledBy)
                 .set(CommunityReport::getHandledAt, now)
                 .set(CommunityReport::getUpdateTime, now));
-        if (updated != 1) {
-            throw new BizException(ErrorCode.COMMUNITY_REPORT_STATE_INVALID);
-        }
     }
 
-    private void closeOtherPending(List<CommunityReport> pending, Long primaryId, String decision,
-                                   Long actorId, LocalDateTime now) {
-        for (CommunityReport other : pending) {
-            if (Objects.equals(other.getId(), primaryId)) {
+    private void closeOtherPending(CommunityReport primary, String decision, Long actorId, LocalDateTime now) {
+        List<CommunityReport> others = reportMapper.selectPendingByTarget(
+                primary.getTargetType(), primary.getTargetId());
+        for (CommunityReport other : others) {
+            if (Objects.equals(other.getId(), primary.getId())) {
                 continue;
             }
-            String autoNote = "同一内容已在举报 #" + primaryId + " 的处理中完成处置";
-            updateReportTerminal(other.getId(), CommunityReport.RESOLVED, decision, autoNote, actorId, now);
+            String autoNote = "同一内容已在举报 #" + primary.getId() + " 的处理中完成处置";
+            int updated = tryUpdateReportTerminal(other.getId(), CommunityReport.RESOLVED, decision,
+                    autoNote, actorId, now);
+            if (updated != 1) {
+                // 已被其他审核员并发处理（如不受理）：跳过自动关闭，不阻断本次处置。
+                continue;
+            }
             recorder.audit(actorId, ModerationAuditLog.REPORT_RESOLVE, ModerationAuditLog.TARGET_REPORT,
                     other.getId(), other.getArticleId(), other.getTargetUserId(), autoNote,
                     CommunityReport.PENDING, CommunityReport.RESOLVED,
-                    "decision=" + decision + "; autoClosedBy=" + primaryId);
+                    "decision=" + decision + "; autoClosedBy=" + primary.getId());
         }
     }
 
@@ -778,6 +785,12 @@ public class ModerationService {
         if (isDeleted(comment.getDeleted())) {
             return "REMOVED";
         }
+        if (CommunityComment.REJECTED.equals(comment.getStatus())) {
+            return "REJECTED";
+        }
+        if (CommunityComment.PENDING.equals(comment.getStatus())) {
+            return "PENDING";
+        }
         CommunityArticle article = target.article();
         if (article == null) {
             return "ARTICLE_MISSING";
@@ -785,7 +798,15 @@ public class ModerationService {
         if (isDeleted(article.getDeleted())) {
             return "ARTICLE_DELETED";
         }
-        return "VISIBLE";
+        return "PUBLISHED";
+    }
+
+    /** V12 之前/单测旧数据 status 为 null 视为已发布；V12 之后数据库列非空。 */
+    private boolean isCommentPublished(CommunityComment comment) {
+        if (comment == null || isDeleted(comment.getDeleted())) {
+            return false;
+        }
+        return comment.getStatus() == null || CommunityComment.PUBLISHED.equals(comment.getStatus());
     }
 
     private boolean targetActionable(CommunityReport report, TargetContext target) {

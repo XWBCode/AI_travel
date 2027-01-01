@@ -4,9 +4,12 @@ import com.aitravel.common.api.PageResult;
 import com.aitravel.common.api.Result;
 import com.aitravel.modules.moderation.dto.AppealAdminVO;
 import com.aitravel.modules.moderation.dto.AppealReviewRequest;
+import com.aitravel.modules.moderation.dto.CommentReviewRequest;
 import com.aitravel.modules.moderation.dto.ModerationAuditVO;
+import com.aitravel.modules.moderation.dto.PendingCommentVO;
 import com.aitravel.modules.moderation.dto.ReportAdminVO;
 import com.aitravel.modules.moderation.dto.ResolveReportRequest;
+import com.aitravel.modules.moderation.service.CommentModerationService;
 import com.aitravel.modules.moderation.service.ModerationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ModerationAdminController {
 
     private final ModerationService moderationService;
+    private final CommentModerationService commentModerationService;
 
     @GetMapping("/reports")
     public Result<PageResult<ReportAdminVO>> reports(
@@ -55,6 +59,21 @@ public class ModerationAdminController {
     public Result<AppealAdminVO> reviewAppeal(@PathVariable Long id,
                                               @Valid @RequestBody AppealReviewRequest req) {
         return Result.ok(moderationService.reviewAppeal(id, req));
+    }
+
+    // ---------------- 待审评论人工复核（S2-4） ----------------
+
+    @GetMapping("/comments/pending")
+    public Result<PageResult<PendingCommentVO>> pendingComments(
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "20") long size) {
+        return Result.ok(commentModerationService.pendingComments(page, size));
+    }
+
+    @PostMapping("/comments/{id}/review")
+    public Result<PendingCommentVO> reviewComment(@PathVariable Long id,
+                                                  @Valid @RequestBody CommentReviewRequest req) {
+        return Result.ok(commentModerationService.reviewComment(id, req));
     }
 
     @GetMapping("/moderation-audit")

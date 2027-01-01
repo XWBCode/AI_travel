@@ -445,6 +445,10 @@ export interface CommunityArticleSummary {
   submittedAt?: string | null
   createdAt?: string | null
   updatedAt?: string | null
+  /** 辅助筛查提示：仅审核员查看审核列表/详情时由服务端填充，公开列表与普通作者不返回 */
+  moderationRiskLevel?: 'HIGH' | 'MEDIUM' | 'LOW' | null
+  moderationRuleVersion?: string | null
+  moderationHits?: ModerationHitVO[] | null
 }
 
 export interface CommunityArticleDetail extends CommunityArticleSummary {
@@ -461,7 +465,45 @@ export interface CommunityComment {
   authorId: Id
   authorName: string
   content: string
+  /** PUBLISHED / PENDING（命中辅助规则待人工复核）/ REJECTED */
+  status?: 'PUBLISHED' | 'PENDING' | 'REJECTED'
+  rejectReason?: string | null
   createTime?: string | null
+}
+
+/** 一条辅助规则命中（S2-4）：规则名称/版本/级别/动作提示/命中片段 */
+export interface ModerationHitVO {
+  code: string
+  name: string
+  category: string
+  severity: string
+  actionHint: string
+  ruleVersion: string
+  evidence?: string | null
+}
+
+/** 待人工复核评论（S2-4 审核台）。 */
+export interface PendingCommentVO {
+  id: Id
+  articleId: Id
+  articleTitle?: string | null
+  authorId: Id
+  authorName?: string | null
+  content: string
+  status: 'PENDING' | 'PUBLISHED' | 'REJECTED'
+  rejectReason?: string | null
+  createTime?: string | null
+  reviewedAt?: string | null
+  riskLevel?: 'HIGH' | 'MEDIUM' | 'LOW' | null
+  ruleVersion?: string | null
+  hits: ModerationHitVO[]
+  canReview: boolean
+  reviewBlockedReason?: string | null
+}
+
+export interface CommentReviewPayload {
+  decision: 'APPROVE' | 'REJECT'
+  note?: string
 }
 
 export interface CommunityReaction {

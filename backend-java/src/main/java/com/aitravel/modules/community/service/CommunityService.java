@@ -19,6 +19,8 @@ import com.aitravel.modules.community.mapper.CommunityFavoriteMapper;
 import com.aitravel.modules.community.mapper.CommunityLikeMapper;
 import com.aitravel.modules.moderation.entity.ModerationAction;
 import com.aitravel.modules.moderation.entity.ModerationAuditLog;
+import com.aitravel.modules.moderation.entity.ModerationScan;
+import com.aitravel.modules.moderation.service.ContentScreeningService;
 import com.aitravel.modules.moderation.service.ModerationRecorder;
 import com.aitravel.modules.plan.service.PlanService;
 import com.aitravel.modules.user.entity.User;
@@ -68,6 +70,7 @@ public class CommunityService {
     private final UserMapper userMapper;
     private final PlanService planService;
     private final ModerationRecorder moderationRecorder;
+    private final ContentScreeningService contentScreeningService;
 
     // ---------------- 查询 ----------------
 
@@ -166,7 +169,9 @@ public class CommunityService {
         }
         query.orderByDesc(CommunityArticle::getUpdateTime).orderByDesc(CommunityArticle::getId);
         IPage<CommunityArticle> result = articleMapper.selectPage(new Page<>(safePage, safeSize), query);
-        return PageResult.of(mapSummaries(result.getRecords(), adminId), result.getTotal(), safePage, safeSize);
+        List<ArticleSummaryVO> vos = mapSummaries(result.getRecords(), adminId);
+        attachScreeningHints(result.getRecords().stream().map(CommunityArticle::getId).toList(), vos);
+        return PageResult.of(vos, result.getTotal(), safePage, safeSize);
     }
 
     /**
@@ -185,7 +190,11 @@ public class CommunityService {
             articleMapper.incrementViewCount(id);
             article.setViewCount(nvl(article.getViewCount()) + 1);
         }
-        return buildDetail(article, viewerId, reviewer);
+        ArticleDetailVO vo = buildDetail(article, viewerId, reviewer);
+        if (reviewer) {
+            attachScreeningHints(List.of(article.getId()), List.of(vo));
+        }
+        return vo;
     }
 
     @Transactional(readOnly = true)
@@ -200,6 +209,7 @@ public class CommunityService {
         IPage<CommunityComment> result = commentMapper.selectPage(new Page<>(safePage, safeSize),
                 Wrappers.<CommunityComment>lambdaQuery()
                         .eq(CommunityComment::getArticleId, articleId)
+                        .eq(CommunityComment::getStatus, CommunityComment.PUBLISHED)
                         .orderByDesc(CommunityComment::getCreateTime)
                         .orderByDesc(CommunityComment::getId));
         return PageResult.of(mapComments(result.getRecords()), result.getTotal(), safePage, safeSize);
@@ -274,6 +284,7 @@ public class CommunityService {
         if (isBlank(article.getTitle()) || isBlank(article.getContent()) || isBlank(article.getCategory())) {
             throw new BizException(ErrorCode.BAD_REQUEST, "标题、正文与分类不能为空");
         }
+        ContentScreeningService.ScanResult screening = contentScreeningService.evaluate(articleScanText(article));
         LocalDateTime now = LocalDateTime.now();
         articleMapper.update(null, Wrappers.<CommunityArticle>lambdaUpdate()
                 .eq(CommunityArticle::getId, id)
@@ -284,7 +295,9 @@ public class CommunityService {
                 .set(CommunityArticle::getReviewedBy, null)
                 .set(CommunityArticle::getPublishedAt, null)
                 .set(CommunityArticle::getUpdateTime, now));
-        log.info("社区文章提交审核 articleId={} userId={}", id, userId);
+        contentScreeningService.record(screening, ContentScreeningService.TARGET_ARTICLE, id, id, userId);
+        log.info("社区文章提交审核 articleId={} userId={} auxRisk={} auxHold={}",
+                id, userId, screening.riskLevel(), screening.hold());
         return detail(id, userId);
     }
 
@@ -414,13 +427,21 @@ public class CommunityService {
         if (content.isEmpty()) {
             throw new BizException(ErrorCode.BAD_REQUEST, "评论内容不能为空");
         }
+        ContentScreeningService.ScanResult screening = contentScreeningService.evaluate(content);
+        boolean hold = screening.hold();
         CommunityComment comment = new CommunityComment();
         comment.setArticleId(articleId);
         comment.setUserId(userId);
         comment.setContent(content);
+        comment.setStatus(hold ? CommunityComment.PENDING : CommunityComment.PUBLISHED);
         commentMapper.insert(comment);
-        articleMapper.changeCommentCount(articleId, 1);
-        log.info("社区评论新增 articleId={} commentId={} userId={}", articleId, comment.getId(), userId);
+        contentScreeningService.record(screening, ContentScreeningService.TARGET_COMMENT,
+                comment.getId(), articleId, userId);
+        if (!hold) {
+            articleMapper.changeCommentCount(articleId, 1);
+        }
+        log.info("社区评论新增 articleId={} commentId={} userId={} status={} auxRisk={}",
+                articleId, comment.getId(), userId, comment.getStatus(), screening.riskLevel());
         return mapComments(List.of(comment)).get(0);
     }
 
@@ -435,12 +456,15 @@ public class CommunityService {
         if (!Objects.equals(comment.getUserId(), userId) && !articleAuthor && !isAdmin(userId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权删除该评论");
         }
+        boolean wasPublished = comment.getStatus() == null
+                || CommunityComment.PUBLISHED.equals(comment.getStatus());
+        String beforeStatus = comment.getStatus() == null ? CommunityComment.PUBLISHED : comment.getStatus();
         LocalDateTime now = LocalDateTime.now();
         int removed = commentMapper.softDeleteById(commentId, now);
         if (removed != 1) {
             throw new BizException(ErrorCode.COMMUNITY_COMMENT_NOT_FOUND, "评论已被删除");
         }
-        if (article != null) {
+        if (article != null && wasPublished) {
             articleMapper.changeCommentCount(comment.getArticleId(), -1);
         }
         // 评论作者自删不生成处置记录；文章作者/管理员删除他人评论视为处置，评论作者可申诉。
@@ -448,10 +472,10 @@ public class CommunityService {
             ModerationAction action = moderationRecorder.createAction(ModerationAction.COMMENT_REMOVE,
                     ModerationAuditLog.TARGET_COMMENT, commentId, comment.getArticleId(), comment.getUserId(),
                     userId, ModerationAction.ORIGIN_DIRECT, null, null,
-                    ModerationAction.BEFORE_VISIBLE, ModerationAction.AFTER_REMOVED, now);
+                    beforeStatus, ModerationAction.AFTER_REMOVED, now);
             moderationRecorder.audit(userId, ModerationAuditLog.COMMENT_REMOVE,
                     ModerationAuditLog.TARGET_COMMENT, commentId, comment.getArticleId(), comment.getUserId(),
-                    null, ModerationAction.BEFORE_VISIBLE, ModerationAction.AFTER_REMOVED,
+                    null, beforeStatus, ModerationAction.AFTER_REMOVED,
                     "origin=DIRECT; actionId=" + action.getId());
         }
         log.info("社区评论删除 commentId={} articleId={} byUserId={}", commentId, comment.getArticleId(), userId);
@@ -769,10 +793,41 @@ public class CommunityService {
             vo.setAuthorId(c.getUserId());
             vo.setAuthorName(displayName(users.get(c.getUserId())));
             vo.setContent(c.getContent());
+            vo.setStatus(c.getStatus());
+            vo.setRejectReason(c.getRejectReason());
             vo.setCreateTime(c.getCreateTime());
             result.add(vo);
         }
         return result;
+    }
+
+    private String articleScanText(CommunityArticle article) {
+        return String.join("\n",
+                article.getTitle() == null ? "" : article.getTitle(),
+                article.getSummary() == null ? "" : article.getSummary(),
+                article.getContent() == null ? "" : article.getContent(),
+                article.getTags() == null ? "" : article.getTags());
+    }
+
+    /** 仅由审核员可见的列表/详情路径调用；公开列表、普通作者不填充辅助提示。 */
+    private void attachScreeningHints(List<Long> articleIds, List<? extends ArticleSummaryVO> vos) {
+        if (articleIds == null || articleIds.isEmpty() || vos == null || vos.isEmpty()) {
+            return;
+        }
+        Map<Long, ModerationScan> scans = contentScreeningService.latestFor(
+                ContentScreeningService.TARGET_ARTICLE, articleIds);
+        if (scans.isEmpty()) {
+            return;
+        }
+        for (ArticleSummaryVO vo : vos) {
+            ModerationScan scan = scans.get(vo.getId());
+            if (scan == null) {
+                continue;
+            }
+            vo.setModerationRiskLevel(scan.getRiskLevel());
+            vo.setModerationRuleVersion(scan.getRulesetVersion());
+            vo.setModerationHits(contentScreeningService.toHitVOs(scan));
+        }
     }
 
     private String displayName(User user) {

@@ -12,6 +12,7 @@ import {
   communityStatusText,
   formatCommunityTime,
 } from '@/utils/community'
+import { moderationHitText, reportRiskClass, reportRiskLabel } from '@/utils/moderation'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -224,6 +225,16 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
                   <span class="meta-time">
                     提交于 {{ formatCommunityTime(a.submittedAt || a.updatedAt) }}
                   </span>
+                </div>
+                <div v-if="a.moderationHits?.length" class="aux-hint">
+                  <span class="aux-head"><AppIcon name="alert-triangle" :size="13" />辅助提示（供参考，不构成处置）</span>
+                  <span class="aux-risk" :class="reportRiskClass(a.moderationRiskLevel)">
+                    {{ reportRiskLabel(a.moderationRiskLevel) }}
+                  </span>
+                  <span class="aux-version">规则 {{ a.moderationRuleVersion }}</span>
+                  <ul class="aux-list">
+                    <li v-for="(h, idx) in a.moderationHits" :key="`${h.code}-${idx}`">{{ moderationHitText(h) }}</li>
+                  </ul>
                 </div>
                 <h2 @click="openArticle(a)">{{ a.title }}</h2>
                 <p class="review-summary">{{ a.summary }}</p>
@@ -567,6 +578,29 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
   justify-content: center;
   margin-top: 26px;
 }
+
+.aux-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--at-warn-border);
+  border-radius: 12px;
+  background: var(--at-warn-bg);
+  color: var(--at-warn-text);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.aux-head { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.aux-risk { padding: 2px 8px; border-radius: 999px; background: var(--at-surface-strong); font-size: 11px; font-weight: 600; color: var(--at-text-secondary); }
+.aux-risk.high { background: var(--at-error-soft); color: var(--at-error); }
+.aux-risk.medium { background: #fff3dd; color: #805a17; }
+.aux-version { font-size: 11px; opacity: 0.8; }
+.aux-list { flex-basis: 100%; margin: 2px 0 0; padding-left: 18px; }
+.aux-list li { margin: 2px 0; word-break: break-word; }
 
 @media (max-width: 700px) {
   .admin-page { padding: 16px 14px 48px; }

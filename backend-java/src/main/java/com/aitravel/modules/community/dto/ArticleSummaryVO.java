@@ -1,5 +1,6 @@
 package com.aitravel.modules.community.dto;
 
+import com.aitravel.modules.moderation.dto.ModerationHitVO;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -31,4 +32,9 @@ public class ArticleSummaryVO {
     private LocalDateTime submittedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    /** 以下辅助筛查字段仅在审核员查看审核列表/详情时由服务端填充，公开列表与普通作者不返回。 */
+    private String moderationRiskLevel;
+    private String moderationRuleVersion;
+    private List<ModerationHitVO> moderationHits;
 }

@@ -12,9 +12,9 @@ public interface CommunityReportMapper extends BaseMapper<CommunityReport> {
     @Select("SELECT * FROM t_community_report WHERE id = #{id} FOR UPDATE")
     CommunityReport lockById(@Param("id") Long id);
 
-    /** 对同一对象的所有待处理举报按主键顺序加锁：并发处置同一对象时统一锁序，避免死锁。 */
+    /** 同一对象的待处理举报（不加锁）：处置成功后由胜出事务用条件更新自动关闭，避免多行锁互相等待。 */
     @Select("SELECT * FROM t_community_report WHERE target_type = #{targetType} AND target_id = #{targetId} " +
-            "AND status = 'PENDING' ORDER BY id FOR UPDATE")
-    List<CommunityReport> lockPendingByTarget(@Param("targetType") String targetType,
-                                              @Param("targetId") Long targetId);
+            "AND status = 'PENDING' ORDER BY id ASC")
+    List<CommunityReport> selectPendingByTarget(@Param("targetType") String targetType,
+                                                @Param("targetId") Long targetId);
 }
