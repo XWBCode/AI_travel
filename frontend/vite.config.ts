@@ -15,6 +15,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    watch: {
+      // 编辑器/代理原子写文件时会在源码目录短暂生成隐藏临时目录与 .tmp 文件；
+      // 不忽略这些路径会让 chokidar 在 Windows 上遇到 EBUSY 并退出整个 Vite 进程。
+      ignored: ['**/.*.tmpdir/**', '**/*.tmp', '**/.*.tmp'],
+    },
     proxy: {
       // 开发期由 Vite 代理到 Java 服务，避免跨域与硬编码地址
       '/api': {
