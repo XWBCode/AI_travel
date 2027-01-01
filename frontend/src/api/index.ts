@@ -19,6 +19,8 @@ import type {
   CommunityReportAdminVO,
   CommunityReportPayload,
   CommunityReportVO,
+  DeletionRequestVO,
+  ExportTicketVO,
   ModerationAuditLogVO,
   PendingCommentVO,
   ResolveReportPayload,
@@ -52,6 +54,20 @@ export const authApi = {
     http.post<ApiResult<UserVO>>('/auth/register', { username, password, nickname }).then((r) => r.data.data),
 
   me: () => http.get<ApiResult<UserVO>>('/auth/me').then((r) => r.data.data),
+}
+
+/** 账号隐私（S4-1）：注销、撤回、数据导出。 */
+export const accountApi = {
+  requestDeletion: (password: string) =>
+    http.post<ApiResult<DeletionRequestVO>>('/account/deletion', { password }).then((r) => r.data.data),
+
+  cancelDeletion: (username: string, password: string) =>
+    http
+      .post<ApiResult<string>>('/account/deletion/cancel', { username, password })
+      .then((r) => r.data.data),
+
+  exportData: (password: string) =>
+    http.post<ApiResult<ExportTicketVO>>('/account/export', { password }).then((r) => r.data.data),
 }
 
 export const chatApi = {

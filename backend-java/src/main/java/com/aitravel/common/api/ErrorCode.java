@@ -80,6 +80,12 @@ public enum ErrorCode {
     MODERATION_CONFLICT_OF_INTEREST(30313, "不能处理涉及本人内容或本人经手处置的案件"),
     MODERATION_TARGET_STATE_INVALID(30314, "内容当前状态不允许该操作"),
     MODERATION_ACTION_NOT_FOUND(30315, "处置记录不存在"),
+    /** M4-1 S4-1 隐私权利：注销冷静期与一次性导出链接 */
+    ACCOUNT_DELETION_ALREADY_PENDING(30501, "账号注销申请处理中"),
+    ACCOUNT_DELETION_NOT_PENDING(30502, "当前没有可撤回的注销申请"),
+    ACCOUNT_DELETION_EXPIRED(30503, "注销冷静期已结束，无法撤回"),
+    EXPORT_LINK_INVALID(30504, "下载链接无效或已过期"),
+    REAUTH_FAILED(30505, "身份验证失败，请重新输入密码"),
 
     /** 管理员治理：撤权人数不足，必须拒绝而不是降级为单人复核 */
     ADMIN_INSUFFICIENT_REVIEWERS(30401, "有效管理员人数不足，无法完成双人复核"),

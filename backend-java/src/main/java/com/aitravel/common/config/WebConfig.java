@@ -24,6 +24,8 @@ public class WebConfig implements WebMvcConfigurer {
     private static final String[] WHITE_LIST = {
             "/api/auth/register",
             "/api/auth/login",
+            "/api/account/deletion/cancel",
+            "/api/account/export/download",
             "/api/health",
             "/actuator/**",
             "/error"

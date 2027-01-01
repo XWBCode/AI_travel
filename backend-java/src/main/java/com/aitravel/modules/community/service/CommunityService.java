@@ -82,7 +82,8 @@ public class CommunityService {
         long safePage = Math.max(page, 1);
         long safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         var query = Wrappers.<CommunityArticle>lambdaQuery()
-                .eq(CommunityArticle::getStatus, CommunityArticle.PUBLISHED);
+                .eq(CommunityArticle::getStatus, CommunityArticle.PUBLISHED)
+                .eq(CommunityArticle::getPendingDeletion, 0);
         if (category != null && !category.isBlank()) {
             query.eq(CommunityArticle::getCategory, category.trim());
         }
@@ -145,7 +146,8 @@ public class CommunityService {
         List<CommunityArticle> ordered = new ArrayList<>();
         for (CommunityFavorite fav : favPage.getRecords()) {
             CommunityArticle a = byId.get(fav.getArticleId());
-            if (a != null && CommunityArticle.PUBLISHED.equals(a.getStatus())) {
+            if (a != null && CommunityArticle.PUBLISHED.equals(a.getStatus())
+                    && !Integer.valueOf(1).equals(a.getPendingDeletion())) {
                 ordered.add(a);
             }
         }
@@ -161,7 +163,8 @@ public class CommunityService {
         requireReviewer(adminId);
         long safePage = Math.max(page, 1);
         long safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        var query = Wrappers.<CommunityArticle>lambdaQuery();
+        var query = Wrappers.<CommunityArticle>lambdaQuery()
+                .eq(CommunityArticle::getPendingDeletion, 0);
         String normalized = status == null || status.isBlank() ? CommunityArticle.PENDING : status.trim().toUpperCase();
         if (!"ALL".equals(normalized)) {
             if (!STATUSES.contains(normalized)) {
@@ -184,11 +187,15 @@ public class CommunityService {
     public ArticleDetailVO detail(Long id, Long viewerId) {
         CommunityArticle article = requireArticle(id);
         boolean reviewer = isReviewer(viewerId);
+        boolean pendingDeletion = Integer.valueOf(1).equals(article.getPendingDeletion());
+        if (pendingDeletion && !reviewer) {
+            throw new BizException(ErrorCode.COMMUNITY_ARTICLE_NOT_FOUND);
+        }
         if (!CommunityArticle.PUBLISHED.equals(article.getStatus())
                 && !Objects.equals(article.getUserId(), viewerId) && !reviewer) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_NOT_FOUND);
         }
-        if (CommunityArticle.PUBLISHED.equals(article.getStatus())) {
+        if (CommunityArticle.PUBLISHED.equals(article.getStatus()) && !pendingDeletion) {
             articleMapper.incrementViewCount(id);
             article.setViewCount(nvl(article.getViewCount()) + 1);
         }
@@ -202,6 +209,9 @@ public class CommunityService {
     @Transactional(readOnly = true)
     public PageResult<CommunityCommentVO> listComments(Long articleId, Long viewerId, long page, long size) {
         CommunityArticle article = requireArticle(articleId);
+        if (Integer.valueOf(1).equals(article.getPendingDeletion()) && !isReviewer(viewerId)) {
+            throw new BizException(ErrorCode.COMMUNITY_ARTICLE_NOT_FOUND);
+        }
         if (!CommunityArticle.PUBLISHED.equals(article.getStatus())
                 && !Objects.equals(article.getUserId(), viewerId) && !isReviewer(viewerId)) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_NOT_FOUND);
@@ -212,6 +222,7 @@ public class CommunityService {
                 Wrappers.<CommunityComment>lambdaQuery()
                         .eq(CommunityComment::getArticleId, articleId)
                         .eq(CommunityComment::getStatus, CommunityComment.PUBLISHED)
+                        .eq(CommunityComment::getPendingDeletion, 0)
                         .orderByDesc(CommunityComment::getCreateTime)
                         .orderByDesc(CommunityComment::getId));
         return PageResult.of(mapComments(result.getRecords()), result.getTotal(), safePage, safeSize);
@@ -450,7 +461,7 @@ public class CommunityService {
     @Transactional
     public void deleteComment(Long userId, Long commentId) {
         CommunityComment comment = commentMapper.selectById(commentId);
-        if (comment == null) {
+        if (comment == null || Integer.valueOf(1).equals(comment.getPendingDeletion())) {
             throw new BizException(ErrorCode.COMMUNITY_COMMENT_NOT_FOUND);
         }
         CommunityArticle article = articleMapper.selectById(comment.getArticleId());
@@ -633,7 +644,8 @@ public class CommunityService {
 
     private CommunityArticle requirePublished(Long id) {
         CommunityArticle article = requireArticle(id);
-        if (!CommunityArticle.PUBLISHED.equals(article.getStatus())) {
+        if (!CommunityArticle.PUBLISHED.equals(article.getStatus())
+                || Integer.valueOf(1).equals(article.getPendingDeletion())) {
             throw new BizException(ErrorCode.COMMUNITY_ARTICLE_STATE_INVALID,
                     "只有已发布文章支持该操作");
         }

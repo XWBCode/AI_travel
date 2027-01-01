@@ -129,6 +129,9 @@ async function submit(): Promise<void> {
             </button>
           </div>
           <p class="auth-foot">继续即表示你同意我们的服务条款与隐私政策。</p>
+          <p class="cancel-deletion-link">
+            <router-link to="/account/cancel-deletion">账号注销冷静期？撤回注销申请</router-link>
+          </p>
         </div>
       </section>
     </div>
@@ -435,6 +438,22 @@ async function submit(): Promise<void> {
   font-size: 11px;
   line-height: 1.6;
   text-align: center;
+}
+
+.cancel-deletion-link {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12px;
+}
+
+.cancel-deletion-link a {
+  color: var(--at-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cancel-deletion-link a:hover {
+  color: var(--at-primary);
 }
 
 @media (max-width: 960px) {

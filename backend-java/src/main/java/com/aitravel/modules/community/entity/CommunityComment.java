@@ -26,6 +26,9 @@ public class CommunityComment extends BaseEntity {
 
     private String content;
 
+    /** 1=账号注销冷静期中，公开不可见（S4-1） */
+    private Integer pendingDeletion;
+
     /** PUBLISHED / PENDING（命中 HOLD 规则转人工复核）/ REJECTED（人工驳回） */
     private String status;
 

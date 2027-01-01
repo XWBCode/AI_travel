@@ -518,6 +518,24 @@ export interface CommentReviewPayload {
   note?: string
 }
 
+/* ---------------- 账号隐私：注销与数据导出（S4-1） ---------------- */
+
+export interface DeletionRequestVO {
+  requestId: Id
+  status: 'PENDING' | 'CANCELED' | 'COMPLETED'
+  requestedAt?: string | null
+  executeAt?: string | null
+  message?: string | null
+}
+
+export interface ExportTicketVO {
+  fileName: string
+  size: number
+  expiresAt?: string | null
+  /** 一次性下载链接（24h 内有效，仅可下载一次） */
+  downloadUrl: string
+}
+
 export interface CommunityReaction {
   liked: boolean
   favorited: boolean

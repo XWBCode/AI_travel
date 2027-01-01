@@ -11,6 +11,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/account/cancel-deletion',
+      name: 'account-cancel-deletion',
+      component: () => import('@/views/CancelDeletionView.vue'),
+      meta: { title: '撤回注销申请', public: true },
+    },
+    {
       path: '/',
       component: () => import('@/components/AppLayout.vue'),
       children: [
@@ -32,6 +38,12 @@ const router = createRouter({
           name: 'plan-detail',
           component: () => import('@/views/PlanDetailView.vue'),
           meta: { title: '计划详情' },
+        },
+        {
+          path: 'account/privacy',
+          name: 'account-privacy',
+          component: () => import('@/views/AccountPrivacyView.vue'),
+          meta: { title: '账号与隐私' },
         },
         {
           path: 'community',

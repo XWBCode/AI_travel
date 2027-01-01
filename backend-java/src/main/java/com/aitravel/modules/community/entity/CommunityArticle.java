@@ -47,6 +47,9 @@ public class CommunityArticle extends BaseEntity {
     /** 1=由 AI 根据已完成行程自动整理 */
     private Integer aiGenerated;
 
+    /** 1=账号注销冷静期中，公开不可见（S4-1） */
+    private Integer pendingDeletion;
+
     private String status;
 
     private String rejectReason;

@@ -139,6 +139,7 @@ public class ModerationService {
         if (ARTICLE.equals(targetType)) {
             CommunityArticle article = articleMapper.selectRawById(req.getTargetId());
             if (article == null || isDeleted(article.getDeleted())
+                    || Integer.valueOf(1).equals(article.getPendingDeletion())
                     || !CommunityArticle.PUBLISHED.equals(article.getStatus())) {
                 throw new BizException(ErrorCode.COMMUNITY_REPORT_TARGET_INVALID);
             }
@@ -828,7 +829,8 @@ public class ModerationService {
 
     /** V12 之前/单测旧数据 status 为 null 视为已发布；V12 之后数据库列非空。 */
     private boolean isCommentPublished(CommunityComment comment) {
-        if (comment == null || isDeleted(comment.getDeleted())) {
+        if (comment == null || isDeleted(comment.getDeleted())
+                || Integer.valueOf(1).equals(comment.getPendingDeletion())) {
             return false;
         }
         return comment.getStatus() == null || CommunityComment.PUBLISHED.equals(comment.getStatus());

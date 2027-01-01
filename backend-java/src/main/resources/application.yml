@@ -65,6 +65,15 @@ app:
     # 灰度身份签名密钥（M3-3 · S5）：Java 用它给 X-User-Id 签 HMAC，Python 用同一个值验签。
     # 空 = 不发身份头 = 灰度不生效。生产务必与 Python 的 AI_INTERNAL_SECRET 同值。
     internal-secret: ${AI_INTERNAL_SECRET:}
+  privacy:
+    # S4-1 账号注销/数据导出：台账与导出文件放在数据库之外（默认项目根 data/，已 gitignore）
+    ledger-file: ${PRIVACY_LEDGER_FILE:../data/privacy-ledger.jsonl}
+    export-dir: ${PRIVACY_EXPORT_DIR:../data/exports}
+    export-ttl-hours: ${PRIVACY_EXPORT_TTL_HOURS:24}
+    deletion-sweep-ms: ${PRIVACY_DELETION_SWEEP_MS:60000}
+    deletion-initial-delay-ms: ${PRIVACY_DELETION_INITIAL_DELAY_MS:15000}
+    export-sweep-ms: ${PRIVACY_EXPORT_SWEEP_MS:600000}
+    export-initial-delay-ms: ${PRIVACY_EXPORT_INITIAL_DELAY_MS:30000}
   weather:
     # none | qweather | open-meteo。默认 none 是刻意的，不是「还没配」：
     # 天气是外部依赖，没显式打开就不能默默调上游（W-8 合规 + 别把可用性交给别人）。

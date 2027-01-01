@@ -117,6 +117,9 @@ onUnmounted(() => {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item @click="go('/account/privacy')">
+                  <span class="logout-item"><AppIcon name="shield" :size="15" />账号与隐私</span>
+                </el-dropdown-item>
                 <el-dropdown-item @click="logout">
                   <span class="logout-item"><AppIcon name="log-out" :size="15" />退出登录</span>
                 </el-dropdown-item>
