@@ -64,6 +64,18 @@ const router = createRouter({
           meta: { title: '管理员初始化' },
         },
         {
+          path: 'community/reports',
+          name: 'community-my-moderation',
+          component: () => import('@/views/CommunityMyModerationView.vue'),
+          meta: { title: '举报与申诉' },
+        },
+        {
+          path: 'community/admin/moderation',
+          name: 'community-admin-moderation',
+          component: () => import('@/views/CommunityModerationView.vue'),
+          meta: { title: '举报与申诉处理台' },
+        },
+        {
           path: 'community/admin/governance',
           name: 'community-admin-governance',
           component: () => import('@/views/CommunityGovernanceView.vue'),

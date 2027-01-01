@@ -559,3 +559,143 @@ export interface AuditVerifyVO {
   recordedHead?: { lastSeq: string; lastHash: string; recordCount: string } | null
   failures: AuditFailure[]
 }
+
+/* ---------------- 社区举报、申诉与审核记录（M4-1 S2-3） ---------------- */
+
+export type ModerationTargetType = 'ARTICLE' | 'COMMENT'
+
+export type CommunityReportReasonCode =
+  | 'ILLEGAL'
+  | 'PORNOGRAPHY'
+  | 'VIOLENCE'
+  | 'PRIVACY'
+  | 'FRAUD_AD'
+  | 'FALSE_INFO'
+  | 'INFRINGEMENT'
+  | 'AI_LABEL_MISSING'
+  | 'OTHER'
+
+export type CommunityReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED'
+export type CommunityReportRisk = 'HIGH' | 'MEDIUM' | 'LOW'
+export type ModerationReportDecision = 'DISMISS' | 'REMOVE_COMMENT' | 'TAKEDOWN_ARTICLE'
+export type CommunityAppealStatus = 'PENDING_REVIEW' | 'UPHELD' | 'OVERTURNED'
+export type ModerationActionType = 'ARTICLE_TAKEDOWN' | 'COMMENT_REMOVE'
+
+/** 用户侧举报视图：不包含举报人/处理人身份 */
+export interface CommunityReportVO {
+  id: Id
+  targetType: ModerationTargetType
+  targetId: Id
+  articleId: Id
+  articleTitle?: string | null
+  targetPreview?: string | null
+  targetAuthorName?: string | null
+  reasonCode: CommunityReportReasonCode
+  detail?: string | null
+  riskLevel: CommunityReportRisk
+  status: CommunityReportStatus
+  decision?: ModerationReportDecision | null
+  resolution?: string | null
+  createTime?: string | null
+  handledAt?: string | null
+}
+
+/** 审核员处理台举报视图：包含目标上下文与回避/可处置提示；仍不返回举报人身份 */
+export interface CommunityReportAdminVO extends CommunityReportVO {
+  targetAuthorId?: Id | null
+  targetStatus?: string | null
+  targetDeleted?: boolean
+  targetActionable?: boolean
+  handledBy?: Id | null
+  handledByName?: string | null
+  handleBlockedReason?: string | null
+}
+
+/** 可申诉处置（被处置内容作者） */
+export interface CommunityModerationActionVO {
+  id: Id
+  actionType: ModerationActionType
+  targetType: ModerationTargetType
+  targetId: Id
+  articleId?: Id | null
+  articleTitle?: string | null
+  targetPreview?: string | null
+  targetAuthorName?: string | null
+  reason?: string | null
+  createTime?: string | null
+  appealDeadline?: string | null
+}
+
+/** 用户侧申诉视图：不包含复核人/原处置人身份 */
+export interface CommunityAppealVO {
+  id: Id
+  actionId: Id
+  articleId?: Id | null
+  targetType: ModerationTargetType
+  targetId: Id
+  articleTitle?: string | null
+  targetPreview?: string | null
+  actionType?: ModerationActionType | null
+  actionReason?: string | null
+  reason: string
+  status: CommunityAppealStatus
+  reviewNote?: string | null
+  reviewedAt?: string | null
+  createTime?: string | null
+  appealDeadline?: string | null
+}
+
+/** 审核员处理台申诉视图 */
+export interface CommunityAppealAdminVO extends CommunityAppealVO {
+  targetStatus?: string | null
+  targetAuthorId?: Id | null
+  appellantId: Id
+  appellantName?: string | null
+  actionActorId?: Id | null
+  actionActorName?: string | null
+  actionCreateTime?: string | null
+  reviewerId?: Id | null
+  reviewerName?: string | null
+  canReview: boolean
+  reviewBlockedReason?: string | null
+}
+
+export interface ModerationAuditLogVO {
+  id: Id
+  actorId: Id
+  actorName?: string | null
+  action: string
+  targetType: 'ARTICLE' | 'COMMENT' | 'REPORT' | 'APPEAL'
+  targetId: Id
+  articleId?: Id | null
+  targetUserId?: Id | null
+  targetUserName?: string | null
+  reason?: string | null
+  beforeStatus?: string | null
+  afterStatus?: string | null
+  detail?: string | null
+  traceId?: string | null
+  createTime?: string | null
+}
+
+export interface CommunityReportPayload {
+  targetType: ModerationTargetType
+  targetId: Id
+  reasonCode: CommunityReportReasonCode
+  detail?: string
+}
+
+export interface ResolveReportPayload {
+  decision: ModerationReportDecision
+  note: string
+}
+
+export interface CommunityAppealCreatePayload {
+  actionId: Id
+  reason: string
+}
+
+export interface AppealReviewPayload {
+  decision: 'UPHOLD' | 'OVERTURN'
+  note: string
+}

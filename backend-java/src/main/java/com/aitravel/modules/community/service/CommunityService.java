@@ -17,6 +17,9 @@ import com.aitravel.modules.community.mapper.CommunityArticleMapper;
 import com.aitravel.modules.community.mapper.CommunityCommentMapper;
 import com.aitravel.modules.community.mapper.CommunityFavoriteMapper;
 import com.aitravel.modules.community.mapper.CommunityLikeMapper;
+import com.aitravel.modules.moderation.entity.ModerationAction;
+import com.aitravel.modules.moderation.entity.ModerationAuditLog;
+import com.aitravel.modules.moderation.service.ModerationRecorder;
 import com.aitravel.modules.plan.service.PlanService;
 import com.aitravel.modules.user.entity.User;
 import com.aitravel.modules.user.mapper.UserMapper;
@@ -64,6 +67,7 @@ public class CommunityService {
     private final CommunityFavoriteMapper favoriteMapper;
     private final UserMapper userMapper;
     private final PlanService planService;
+    private final ModerationRecorder moderationRecorder;
 
     // ---------------- 查询 ----------------
 
@@ -431,9 +435,24 @@ public class CommunityService {
         if (!Objects.equals(comment.getUserId(), userId) && !articleAuthor && !isAdmin(userId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权删除该评论");
         }
-        commentMapper.deleteById(commentId);
+        LocalDateTime now = LocalDateTime.now();
+        int removed = commentMapper.softDeleteById(commentId, now);
+        if (removed != 1) {
+            throw new BizException(ErrorCode.COMMUNITY_COMMENT_NOT_FOUND, "评论已被删除");
+        }
         if (article != null) {
             articleMapper.changeCommentCount(comment.getArticleId(), -1);
+        }
+        // 评论作者自删不生成处置记录；文章作者/管理员删除他人评论视为处置，评论作者可申诉。
+        if (!Objects.equals(comment.getUserId(), userId)) {
+            ModerationAction action = moderationRecorder.createAction(ModerationAction.COMMENT_REMOVE,
+                    ModerationAuditLog.TARGET_COMMENT, commentId, comment.getArticleId(), comment.getUserId(),
+                    userId, ModerationAction.ORIGIN_DIRECT, null, null,
+                    ModerationAction.BEFORE_VISIBLE, ModerationAction.AFTER_REMOVED, now);
+            moderationRecorder.audit(userId, ModerationAuditLog.COMMENT_REMOVE,
+                    ModerationAuditLog.TARGET_COMMENT, commentId, comment.getArticleId(), comment.getUserId(),
+                    null, ModerationAction.BEFORE_VISIBLE, ModerationAction.AFTER_REMOVED,
+                    "origin=DIRECT; actionId=" + action.getId());
         }
         log.info("社区评论删除 commentId={} articleId={} byUserId={}", commentId, comment.getArticleId(), userId);
     }
@@ -450,14 +469,21 @@ public class CommunityService {
                     "只有待审核文章可以通过");
         }
         LocalDateTime now = LocalDateTime.now();
-        articleMapper.update(null, Wrappers.<CommunityArticle>lambdaUpdate()
+        int updated = articleMapper.update(null, Wrappers.<CommunityArticle>lambdaUpdate()
                 .eq(CommunityArticle::getId, articleId)
+                .eq(CommunityArticle::getStatus, CommunityArticle.PENDING)
                 .set(CommunityArticle::getStatus, CommunityArticle.PUBLISHED)
                 .set(CommunityArticle::getPublishedAt, now)
                 .set(CommunityArticle::getReviewedAt, now)
                 .set(CommunityArticle::getReviewedBy, adminId)
                 .set(CommunityArticle::getRejectReason, null)
                 .set(CommunityArticle::getUpdateTime, now));
+        if (updated != 1) {
+            throw new BizException(ErrorCode.COMMUNITY_ARTICLE_STATE_INVALID, "文章状态已变化，请刷新后重试");
+        }
+        moderationRecorder.audit(adminId, ModerationAuditLog.ARTICLE_APPROVE, ModerationAuditLog.TARGET_ARTICLE,
+                articleId, articleId, article.getUserId(), null,
+                CommunityArticle.PENDING, CommunityArticle.PUBLISHED, null);
         log.info("社区文章审核通过 articleId={} adminId={}", articleId, adminId);
     }
 
@@ -478,14 +504,21 @@ public class CommunityService {
                     "只有待审核文章可以驳回");
         }
         LocalDateTime now = LocalDateTime.now();
-        articleMapper.update(null, Wrappers.<CommunityArticle>lambdaUpdate()
+        int updated = articleMapper.update(null, Wrappers.<CommunityArticle>lambdaUpdate()
                 .eq(CommunityArticle::getId, articleId)
+                .eq(CommunityArticle::getStatus, CommunityArticle.PENDING)
                 .set(CommunityArticle::getStatus, CommunityArticle.REJECTED)
                 .set(CommunityArticle::getRejectReason, text)
                 .set(CommunityArticle::getReviewedAt, now)
                 .set(CommunityArticle::getReviewedBy, adminId)
                 .set(CommunityArticle::getPublishedAt, null)
                 .set(CommunityArticle::getUpdateTime, now));
+        if (updated != 1) {
+            throw new BizException(ErrorCode.COMMUNITY_ARTICLE_STATE_INVALID, "文章状态已变化，请刷新后重试");
+        }
+        moderationRecorder.audit(adminId, ModerationAuditLog.ARTICLE_REJECT, ModerationAuditLog.TARGET_ARTICLE,
+                articleId, articleId, article.getUserId(), text,
+                CommunityArticle.PENDING, CommunityArticle.REJECTED, null);
         log.info("社区文章驳回 articleId={} adminId={}", articleId, adminId);
     }
 
@@ -499,17 +532,25 @@ public class CommunityService {
                     "只有已发布文章可以下架");
         }
         String text = reason == null ? null : reason.trim();
+        if (text != null && text.isEmpty()) {
+            text = null;
+        }
         if (text != null && text.length() > 300) {
             text = text.substring(0, 300);
         }
         LocalDateTime now = LocalDateTime.now();
-        articleMapper.update(null, Wrappers.<CommunityArticle>lambdaUpdate()
-                .eq(CommunityArticle::getId, articleId)
-                .set(CommunityArticle::getStatus, CommunityArticle.ARCHIVED)
-                .set(CommunityArticle::getRejectReason, text)
-                .set(CommunityArticle::getReviewedAt, now)
-                .set(CommunityArticle::getReviewedBy, adminId)
-                .set(CommunityArticle::getUpdateTime, now));
+        int updated = articleMapper.takedownIfPublished(articleId, adminId, text, now);
+        if (updated != 1) {
+            throw new BizException(ErrorCode.COMMUNITY_ARTICLE_STATE_INVALID, "文章状态已变化，请刷新后重试");
+        }
+        // 直接下架也生成处置记录，被下架作者可在 7 天内申诉。
+        ModerationAction action = moderationRecorder.createAction(ModerationAction.ARTICLE_TAKEDOWN,
+                ModerationAuditLog.TARGET_ARTICLE, articleId, articleId, article.getUserId(), adminId,
+                ModerationAction.ORIGIN_DIRECT, null, text, ModerationAction.BEFORE_PUBLISHED,
+                ModerationAction.AFTER_ARCHIVED, now);
+        moderationRecorder.audit(adminId, ModerationAuditLog.ARTICLE_TAKEDOWN, ModerationAuditLog.TARGET_ARTICLE,
+                articleId, articleId, article.getUserId(), text, ModerationAction.BEFORE_PUBLISHED,
+                ModerationAction.AFTER_ARCHIVED, "origin=DIRECT; actionId=" + action.getId());
         log.info("社区文章下架 articleId={} adminId={}", articleId, adminId);
     }
 

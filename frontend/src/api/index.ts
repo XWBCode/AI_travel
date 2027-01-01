@@ -3,13 +3,23 @@ import { newRequestId } from './stream'
 import type {
   ApiResult,
   AdminAuditLogVO,
+  AppealReviewPayload,
   AuditVerifyVO,
   BootstrapStatus,
+  CommunityAppealAdminVO,
+  CommunityAppealCreatePayload,
+  CommunityAppealVO,
   CommunityArticleDetail,
   CommunityArticlePayload,
   CommunityArticleSummary,
   CommunityComment,
+  CommunityModerationActionVO,
   CommunityReaction,
+  CommunityReportAdminVO,
+  CommunityReportPayload,
+  CommunityReportVO,
+  ModerationAuditLogVO,
+  ResolveReportPayload,
   RoleChangePayload,
   RoleChangeVO,
   RoleReviewPayload,
@@ -326,5 +336,52 @@ export const communityApi = {
       .get<ApiResult<AuditVerifyVO>>('/community/admin/audit/verify', {
         params: expectedHeadHash ? { expectedHeadHash } : {},
       })
+      .then((r) => r.data.data),
+
+  // ---------- 举报与申诉（M4-1 S2-3） ----------
+  report: (payload: CommunityReportPayload) =>
+    http.post<ApiResult<CommunityReportVO>>('/community/reports', payload).then((r) => r.data.data),
+
+  myReports: (params: { page?: number; size?: number; status?: string } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityReportVO>>>('/community/me/reports', { params })
+      .then((r) => r.data.data),
+
+  eligibleAppeals: () =>
+    http
+      .get<ApiResult<CommunityModerationActionVO[]>>('/community/me/appeals/eligible')
+      .then((r) => r.data.data),
+
+  myAppeals: (params: { page?: number; size?: number } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityAppealVO>>>('/community/me/appeals', { params })
+      .then((r) => r.data.data),
+
+  createAppeal: (payload: CommunityAppealCreatePayload) =>
+    http.post<ApiResult<CommunityAppealVO>>('/community/appeals', payload).then((r) => r.data.data),
+
+  adminReports: (params: { page?: number; size?: number; status?: string; targetType?: string } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityReportAdminVO>>>('/community/admin/reports', { params })
+      .then((r) => r.data.data),
+
+  resolveReport: (id: Id, payload: ResolveReportPayload) =>
+    http
+      .post<ApiResult<CommunityReportAdminVO>>(`/community/admin/reports/${id}/resolve`, payload)
+      .then((r) => r.data.data),
+
+  adminAppeals: (params: { page?: number; size?: number; status?: string } = {}) =>
+    http
+      .get<ApiResult<PageResult<CommunityAppealAdminVO>>>('/community/admin/appeals', { params })
+      .then((r) => r.data.data),
+
+  reviewAppeal: (id: Id, payload: AppealReviewPayload) =>
+    http
+      .post<ApiResult<CommunityAppealAdminVO>>(`/community/admin/appeals/${id}/review`, payload)
+      .then((r) => r.data.data),
+
+  moderationAudit: (params: { page?: number; size?: number; action?: string; targetType?: string } = {}) =>
+    http
+      .get<ApiResult<PageResult<ModerationAuditLogVO>>>('/community/admin/moderation-audit', { params })
       .then((r) => r.data.data),
 }

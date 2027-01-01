@@ -3,9 +3,10 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { communityApi } from '@/api'
-import type { CommunityArticleDetail, CommunityComment } from '@/api/types'
+import type { CommunityArticleDetail, CommunityComment, ModerationTargetType } from '@/api/types'
 import { useUserStore } from '@/store/user'
 import AppIcon from '@/components/AppIcon.vue'
+import CommunityReportDialog from '@/components/CommunityReportDialog.vue'
 import {
   communityInitial,
   communityStatusClass,
@@ -30,6 +31,18 @@ const commentsPage = ref(1)
 const commentSize = 20
 const commentInput = ref('')
 const commenting = ref(false)
+
+const reportVisible = ref(false)
+const reportTarget = ref<{ type: ModerationTargetType; id: string; label: string }>({
+  type: 'ARTICLE',
+  id: '',
+  label: '',
+})
+
+function openReport(type: ModerationTargetType, id: string, label: string): void {
+  reportTarget.value = { type, id, label }
+  reportVisible.value = true
+}
 
 const articleId = computed(() => String(route.params.id || ''))
 const currentUserId = computed(() => userStore.user?.id)
@@ -286,6 +299,14 @@ onMounted(loadArticle)
             <template v-else-if="article.status === 'ARCHIVED' && article.rejectReason">
               下架原因：{{ article.rejectReason }}
             </template>
+            <button
+              v-if="isOwner && article.status === 'ARCHIVED'"
+              type="button"
+              class="appeal-link"
+              @click="router.push('/community/reports')"
+            >
+              去申诉
+            </button>
           </span>
         </div>
 
@@ -384,6 +405,14 @@ onMounted(loadArticle)
               <AppIcon name="bookmark" :size="17" />
               <span>{{ article.favorited ? '已收藏' : '收藏' }} · {{ article.favoriteCount }}</span>
             </button>
+            <button
+              v-if="isPublished"
+              type="button"
+              class="report-btn"
+              @click="openReport('ARTICLE', article.id, article.title)"
+            >
+              <AppIcon name="flag" :size="14" />举报文章
+            </button>
             <span class="view-count"><AppIcon name="eye" :size="16" />{{ article.viewCount }} 阅读</span>
             <span v-if="!isPublished" class="interact-hint">文章发布后开放点赞与收藏</span>
           </div>
@@ -437,6 +466,14 @@ onMounted(loadArticle)
                     >
                       删除
                     </button>
+                    <button
+                      v-if="isPublished"
+                      type="button"
+                      class="comment-report"
+                      @click="openReport('COMMENT', c.id, '评论')"
+                    >
+                      举报
+                    </button>
                   </div>
                   <p>{{ c.content }}</p>
                 </div>
@@ -458,6 +495,13 @@ onMounted(loadArticle)
         <el-button type="primary" round @click="goBack">返回社区</el-button>
       </div>
     </div>
+
+    <CommunityReportDialog
+      v-model="reportVisible"
+      :target-type="reportTarget.type"
+      :target-id="reportTarget.id"
+      :target-label="reportTarget.label"
+    />
   </div>
 </template>
 
@@ -760,6 +804,41 @@ onMounted(loadArticle)
   font-size: 12px;
 }
 
+.report-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--at-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.report-btn:hover {
+  border-color: var(--at-border-soft);
+  background: var(--at-surface-soft);
+  color: var(--at-text);
+}
+
+.appeal-link {
+  margin-left: 8px;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--at-warn-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.appeal-link:hover { background: rgba(255, 255, 255, 0.5); }
+
 .interact-hint {
   width: 100%;
   color: var(--at-text-muted);
@@ -897,6 +976,19 @@ onMounted(loadArticle)
 }
 
 .comment-delete:hover { color: var(--at-error); }
+
+.comment-report {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--at-text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.comment-delete + .comment-report { margin-left: 0; }
+.comment-report:hover { color: var(--at-primary); }
 
 .comment-body p {
   margin: 7px 0 0;

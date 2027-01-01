@@ -177,13 +177,18 @@ async function takedown(article: CommunityArticleSummary): Promise<void> {
           <span class="admin-count">共 {{ total }} 篇</span>
         </header>
 
-        <div v-if="isAdminRole" class="governance-links">
-          <el-button round size="small" @click="router.push('/community/admin/governance')">
-            治理与审计
+        <div class="governance-links">
+          <el-button round size="small" @click="router.push('/community/admin/moderation')">
+            举报与申诉处理台
           </el-button>
-          <el-button round size="small" @click="router.push('/community/admin/bootstrap')">
-            管理员初始化
-          </el-button>
+          <template v-if="isAdminRole">
+            <el-button round size="small" @click="router.push('/community/admin/governance')">
+              治理与审计
+            </el-button>
+            <el-button round size="small" @click="router.push('/community/admin/bootstrap')">
+              管理员初始化
+            </el-button>
+          </template>
         </div>
 
         <div class="filter-row">

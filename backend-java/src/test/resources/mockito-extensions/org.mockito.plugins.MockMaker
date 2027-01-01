@@ -1,0 +1,2 @@
+# 避免受限环境无法自附加 agent：使用 subclass mock maker（本项目测试不依赖 static/final mocking）
+mock-maker-subclass

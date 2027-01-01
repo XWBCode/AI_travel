@@ -194,6 +194,9 @@ onMounted(load)
             <el-button type="primary" round class="hero-btn" @click="goEditor">
               <AppIcon name="edit" :size="16" />写游记
             </el-button>
+            <el-button round class="hero-btn ghost" @click="router.push('/community/reports')">
+              <AppIcon name="flag" :size="16" />举报与申诉
+            </el-button>
             <el-button v-if="isReviewer" round class="hero-btn ghost" @click="router.push('/community/admin')">
               <AppIcon name="shield" :size="16" />审核台
             </el-button>

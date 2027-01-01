@@ -9,6 +9,7 @@ import com.aitravel.modules.community.mapper.CommunityCommentMapper;
 import com.aitravel.modules.community.mapper.CommunityFavoriteMapper;
 import com.aitravel.modules.community.mapper.CommunityLikeMapper;
 import com.aitravel.modules.community.service.CommunityService;
+import com.aitravel.modules.moderation.service.ModerationRecorder;
 import com.aitravel.modules.plan.service.PlanService;
 import com.aitravel.modules.user.entity.User;
 import com.aitravel.modules.user.mapper.UserMapper;
@@ -63,6 +64,8 @@ class CommunitySelfReviewTest {
     private UserMapper userMapper;
     @Mock
     private PlanService planService;
+    @Mock
+    private ModerationRecorder moderationRecorder;
     @InjectMocks
     private CommunityService service;
 
@@ -109,6 +112,7 @@ class CommunitySelfReviewTest {
     void ordinaryAdminCanApproveOthersArticle() {
         stubArticle(AUTHOR_NORMAL, CommunityArticle.PENDING);
         stubAdmin(OTHER_ADMIN);
+        when(articleMapper.update(isNull(), any())).thenReturn(1);
 
         service.approve(OTHER_ADMIN, ARTICLE_ID);
 
@@ -124,6 +128,7 @@ class CommunitySelfReviewTest {
 
         assertThrows(BizException.class, () -> service.approve(AUTHOR_ADMIN, ARTICLE_ID));
         verify(articleMapper, never()).update(any(), any());
+        when(articleMapper.update(isNull(), any())).thenReturn(1);
 
         service.approve(OTHER_ADMIN, ARTICLE_ID);
         verify(articleMapper).update(isNull(), any());

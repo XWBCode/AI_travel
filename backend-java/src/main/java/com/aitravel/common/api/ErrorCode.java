@@ -68,6 +68,18 @@ public enum ErrorCode {
     COMMUNITY_ARTICLE_STATE_INVALID(30302, "当前文章状态不允许该操作"),
     COMMUNITY_COMMENT_NOT_FOUND(30303, "评论不存在"),
     COMMUNITY_PLAN_NOT_COMPLETED(30304, "只有已完成的旅行才能写成游记"),
+    /** M4-1 S2-3 举报 / 申诉 / 审核记录 */
+    COMMUNITY_REPORT_NOT_FOUND(30305, "举报不存在"),
+    COMMUNITY_REPORT_STATE_INVALID(30306, "举报当前状态不允许该操作"),
+    COMMUNITY_REPORT_DUPLICATE(30307, "你已举报过该内容，正在处理中"),
+    COMMUNITY_REPORT_TARGET_INVALID(30308, "举报对象不存在或当前不可举报"),
+    COMMUNITY_APPEAL_NOT_FOUND(30309, "申诉不存在"),
+    COMMUNITY_APPEAL_STATE_INVALID(30310, "申诉当前状态不允许该操作"),
+    COMMUNITY_APPEAL_DEADLINE_EXPIRED(30311, "已超过 7 天申诉期限"),
+    COMMUNITY_APPEAL_ALREADY_EXISTS(30312, "该处置已提交过申诉，不能重复提交"),
+    MODERATION_CONFLICT_OF_INTEREST(30313, "不能处理涉及本人内容或本人经手处置的案件"),
+    MODERATION_TARGET_STATE_INVALID(30314, "内容当前状态不允许该操作"),
+    MODERATION_ACTION_NOT_FOUND(30315, "处置记录不存在"),
 
     /** 管理员治理：撤权人数不足，必须拒绝而不是降级为单人复核 */
     ADMIN_INSUFFICIENT_REVIEWERS(30401, "有效管理员人数不足，无法完成双人复核"),
