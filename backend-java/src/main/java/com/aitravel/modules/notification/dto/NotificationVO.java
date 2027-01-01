@@ -26,8 +26,11 @@ public class NotificationVO {
 
     private String body;
 
-    /** 关联对象 ID（例如调整建议 ID），可空 */
+    /** 关联对象 ID（例如调整建议 ID、文章/评论/举报/申诉 ID），可空 */
     private String refId;
+
+    /** 站内跳转路由（社区通知）；旧计划通知为空，由前端回退 planId */
+    private String link;
 
     private boolean read;
 
@@ -43,6 +46,7 @@ public class NotificationVO {
         vo.setTitle(n.getTitle());
         vo.setBody(n.getBody());
         vo.setRefId(n.getRefId() == null ? null : String.valueOf(n.getRefId()));
+        vo.setLink(n.getLink());
         vo.setRead(n.getReadAt() != null);
         vo.setReadAt(n.getReadAt());
         vo.setCreateTime(n.getCreateTime());

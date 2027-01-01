@@ -23,6 +23,7 @@ import com.aitravel.modules.moderation.mapper.CommunityReportMapper;
 import com.aitravel.modules.moderation.mapper.ModerationActionMapper;
 import com.aitravel.modules.moderation.mapper.ModerationAuditLogMapper;
 import com.aitravel.modules.moderation.service.ModerationRecorder;
+import com.aitravel.modules.notification.service.NotificationService;
 import com.aitravel.modules.moderation.service.ModerationService;
 import com.aitravel.modules.user.entity.User;
 import com.aitravel.modules.user.mapper.UserMapper;
@@ -88,6 +89,8 @@ class ModerationServiceTest {
     private UserMapper userMapper;
     @Mock
     private ModerationRecorder recorder;
+    @Mock
+    private NotificationService notificationService;
     @InjectMocks
     private ModerationService service;
 

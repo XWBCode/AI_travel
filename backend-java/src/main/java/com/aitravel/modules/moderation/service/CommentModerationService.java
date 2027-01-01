@@ -13,6 +13,7 @@ import com.aitravel.modules.moderation.dto.PendingCommentVO;
 import com.aitravel.modules.moderation.entity.ModerationAction;
 import com.aitravel.modules.moderation.entity.ModerationAuditLog;
 import com.aitravel.modules.moderation.entity.ModerationScan;
+import com.aitravel.modules.notification.service.NotificationService;
 import com.aitravel.modules.user.entity.User;
 import com.aitravel.modules.user.mapper.UserMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -51,6 +52,7 @@ public class CommentModerationService {
     private final UserMapper userMapper;
     private final ContentScreeningService screeningService;
     private final ModerationRecorder recorder;
+    private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
     public PageResult<PendingCommentVO> pendingComments(long page, long size) {
@@ -133,6 +135,8 @@ public class CommentModerationService {
                     ModerationAuditLog.TARGET_COMMENT, commentId, comment.getArticleId(), comment.getUserId(),
                     note, CommunityComment.PENDING, CommunityComment.PUBLISHED,
                     "origin=SCAN; rulesetVersion=" + version);
+            notificationService.communityCommentApproved(comment.getUserId(), commentId, comment.getArticleId(),
+                    articleTitle(comment, article));
         } else {
             int updated = commentMapper.rejectPendingById(commentId, reviewer.getId(), note, now);
             if (updated != 1) {
@@ -147,6 +151,8 @@ public class CommentModerationService {
                     ModerationAuditLog.TARGET_COMMENT, commentId, comment.getArticleId(), comment.getUserId(),
                     note, ModerationAction.BEFORE_PENDING, ModerationAction.AFTER_REMOVED,
                     "origin=SCAN; rulesetVersion=" + version + "; actionId=" + action.getId());
+            notificationService.communityCommentRejected(comment.getUserId(), commentId, comment.getArticleId(),
+                    articleTitle(comment, article), note);
         }
         log.info("待审评论人工复核 commentId={} decision={} reviewerId={}",
                 commentId, decision, reviewer.getId());

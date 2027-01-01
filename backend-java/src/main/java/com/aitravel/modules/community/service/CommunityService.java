@@ -22,6 +22,7 @@ import com.aitravel.modules.moderation.entity.ModerationAuditLog;
 import com.aitravel.modules.moderation.entity.ModerationScan;
 import com.aitravel.modules.moderation.service.ContentScreeningService;
 import com.aitravel.modules.moderation.service.ModerationRecorder;
+import com.aitravel.modules.notification.service.NotificationService;
 import com.aitravel.modules.plan.service.PlanService;
 import com.aitravel.modules.user.entity.User;
 import com.aitravel.modules.user.mapper.UserMapper;
@@ -71,6 +72,7 @@ public class CommunityService {
     private final PlanService planService;
     private final ModerationRecorder moderationRecorder;
     private final ContentScreeningService contentScreeningService;
+    private final NotificationService notificationService;
 
     // ---------------- 查询 ----------------
 
@@ -477,6 +479,8 @@ public class CommunityService {
                     ModerationAuditLog.TARGET_COMMENT, commentId, comment.getArticleId(), comment.getUserId(),
                     null, beforeStatus, ModerationAction.AFTER_REMOVED,
                     "origin=DIRECT; actionId=" + action.getId());
+            notificationService.communityCommentRemoved(comment.getUserId(), commentId, comment.getArticleId(),
+                    article == null ? null : article.getTitle(), null);
         }
         log.info("社区评论删除 commentId={} articleId={} byUserId={}", commentId, comment.getArticleId(), userId);
     }
@@ -508,6 +512,7 @@ public class CommunityService {
         moderationRecorder.audit(adminId, ModerationAuditLog.ARTICLE_APPROVE, ModerationAuditLog.TARGET_ARTICLE,
                 articleId, articleId, article.getUserId(), null,
                 CommunityArticle.PENDING, CommunityArticle.PUBLISHED, null);
+        notificationService.communityArticlePublished(article.getUserId(), articleId, article.getTitle());
         log.info("社区文章审核通过 articleId={} adminId={}", articleId, adminId);
     }
 
@@ -543,6 +548,7 @@ public class CommunityService {
         moderationRecorder.audit(adminId, ModerationAuditLog.ARTICLE_REJECT, ModerationAuditLog.TARGET_ARTICLE,
                 articleId, articleId, article.getUserId(), text,
                 CommunityArticle.PENDING, CommunityArticle.REJECTED, null);
+        notificationService.communityArticleRejected(article.getUserId(), articleId, article.getTitle(), text);
         log.info("社区文章驳回 articleId={} adminId={}", articleId, adminId);
     }
 
@@ -575,6 +581,7 @@ public class CommunityService {
         moderationRecorder.audit(adminId, ModerationAuditLog.ARTICLE_TAKEDOWN, ModerationAuditLog.TARGET_ARTICLE,
                 articleId, articleId, article.getUserId(), text, ModerationAction.BEFORE_PUBLISHED,
                 ModerationAction.AFTER_ARCHIVED, "origin=DIRECT; actionId=" + action.getId());
+        notificationService.communityArticleTakedown(article.getUserId(), articleId, article.getTitle(), text);
         log.info("社区文章下架 articleId={} adminId={}", articleId, adminId);
     }
 

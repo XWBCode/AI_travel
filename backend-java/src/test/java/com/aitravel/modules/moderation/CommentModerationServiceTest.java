@@ -15,6 +15,7 @@ import com.aitravel.modules.moderation.entity.ModerationScan;
 import com.aitravel.modules.moderation.service.CommentModerationService;
 import com.aitravel.modules.moderation.service.ContentScreeningService;
 import com.aitravel.modules.moderation.service.ModerationRecorder;
+import com.aitravel.modules.notification.service.NotificationService;
 import com.aitravel.modules.user.entity.User;
 import com.aitravel.modules.user.mapper.UserMapper;
 import com.aitravel.support.MybatisTableInfo;
@@ -68,6 +69,8 @@ class CommentModerationServiceTest {
     private ContentScreeningService screeningService;
     @Mock
     private ModerationRecorder recorder;
+    @Mock
+    private NotificationService notificationService;
     @InjectMocks
     private CommentModerationService service;
 

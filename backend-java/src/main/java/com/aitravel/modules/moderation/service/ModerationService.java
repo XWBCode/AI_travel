@@ -26,6 +26,7 @@ import com.aitravel.modules.moderation.mapper.CommunityAppealMapper;
 import com.aitravel.modules.moderation.mapper.CommunityReportMapper;
 import com.aitravel.modules.moderation.mapper.ModerationActionMapper;
 import com.aitravel.modules.moderation.mapper.ModerationAuditLogMapper;
+import com.aitravel.modules.notification.service.NotificationService;
 import com.aitravel.modules.user.entity.User;
 import com.aitravel.modules.user.mapper.UserMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -106,6 +107,7 @@ public class ModerationService {
     private final CommunityCommentMapper commentMapper;
     private final UserMapper userMapper;
     private final ModerationRecorder recorder;
+    private final NotificationService notificationService;
 
     // ---------------- 用户：举报 ----------------
 
@@ -271,6 +273,8 @@ public class ModerationService {
             recorder.audit(actor.getId(), ModerationAuditLog.REPORT_DISMISS, ModerationAuditLog.TARGET_REPORT,
                     chosen.getId(), chosen.getArticleId(), chosen.getTargetUserId(), note,
                     CommunityReport.PENDING, CommunityReport.DISMISSED, detail);
+            notificationService.communityReportResult(chosen.getReporterId(), chosen.getId(),
+                    CommunityReport.DECISION_DISMISS, note);
         } else if (CommunityReport.DECISION_REMOVE_COMMENT.equals(decision)) {
             if (!COMMENT.equals(chosen.getTargetType())) {
                 throw new BizException(ErrorCode.BAD_REQUEST, "只有评论举报可以执行删除评论");
@@ -298,6 +302,10 @@ public class ModerationService {
             recorder.audit(actor.getId(), ModerationAuditLog.REPORT_RESOLVE, ModerationAuditLog.TARGET_REPORT,
                     chosen.getId(), chosen.getArticleId(), chosen.getTargetUserId(), note,
                     CommunityReport.PENDING, CommunityReport.RESOLVED, detail);
+            notificationService.communityReportResult(chosen.getReporterId(), chosen.getId(),
+                    CommunityReport.DECISION_REMOVE_COMMENT, note);
+            notificationService.communityCommentRemoved(chosen.getTargetUserId(), chosen.getTargetId(),
+                    chosen.getArticleId(), target.article() == null ? null : target.article().getTitle(), note);
             closeOtherPending(chosen, CommunityReport.DECISION_REMOVE_COMMENT, actor.getId(), now);
         } else {
             if (!ARTICLE.equals(chosen.getTargetType())) {
@@ -326,6 +334,10 @@ public class ModerationService {
             recorder.audit(actor.getId(), ModerationAuditLog.REPORT_RESOLVE, ModerationAuditLog.TARGET_REPORT,
                     chosen.getId(), chosen.getArticleId(), chosen.getTargetUserId(), note,
                     CommunityReport.PENDING, CommunityReport.RESOLVED, detail);
+            notificationService.communityReportResult(chosen.getReporterId(), chosen.getId(),
+                    CommunityReport.DECISION_TAKEDOWN_ARTICLE, note);
+            notificationService.communityArticleTakedown(chosen.getTargetUserId(), chosen.getTargetId(),
+                    article.getTitle(), note);
             closeOtherPending(chosen, CommunityReport.DECISION_TAKEDOWN_ARTICLE, actor.getId(), now);
         }
         log.info("社区举报处理完成 reportId={} decision={} actorId={}", reportId, decision, actor.getId());
@@ -528,6 +540,18 @@ public class ModerationService {
                 appealId, appeal.getArticleId(), appeal.getAppellantId(), note,
                 CommunityAppeal.PENDING_REVIEW, finalStatus,
                 "actionId=" + action.getId() + "; decision=" + decision);
+        String appealArticleTitle = articleTitle(target.article(), appeal.getArticleId());
+        notificationService.communityAppealResult(appeal.getAppellantId(), appealId, appealArticleTitle,
+                appeal.getArticleId(), overturn, note);
+        if (overturn) {
+            if (ARTICLE.equals(appeal.getTargetType())) {
+                notificationService.communityArticleRestored(action.getTargetUserId(), appeal.getTargetId(),
+                        appealArticleTitle);
+            } else {
+                notificationService.communityCommentRestored(action.getTargetUserId(), appeal.getTargetId(),
+                        appeal.getArticleId(), appealArticleTitle);
+            }
+        }
         log.info("社区申诉复核 appealId={} decision={} reviewerId={}", appealId, decision, reviewer.getId());
         CommunityAppeal refreshed = appealMapper.selectById(appealId);
         TargetContext refreshedTarget = loadTarget(refreshed.getTargetType(), refreshed.getTargetId(),
@@ -733,6 +757,7 @@ public class ModerationService {
                     other.getId(), other.getArticleId(), other.getTargetUserId(), autoNote,
                     CommunityReport.PENDING, CommunityReport.RESOLVED,
                     "decision=" + decision + "; autoClosedBy=" + primary.getId());
+            notificationService.communityReportResult(other.getReporterId(), other.getId(), decision, autoNote);
         }
     }
 

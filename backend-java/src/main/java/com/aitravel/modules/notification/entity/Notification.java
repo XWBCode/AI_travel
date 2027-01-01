@@ -27,6 +27,18 @@ public class Notification extends BaseEntity {
     public static final String PLAN_CANCELLED = "PLAN_CANCELLED";
     public static final String ADJUSTMENT_CONFIRMED = "ADJUSTMENT_CONFIRMED";
 
+    // S2-5 社区审核与治理通知
+    public static final String COMMUNITY_ARTICLE_PUBLISHED = "COMMUNITY_ARTICLE_PUBLISHED";
+    public static final String COMMUNITY_ARTICLE_REJECTED = "COMMUNITY_ARTICLE_REJECTED";
+    public static final String COMMUNITY_ARTICLE_TAKEDOWN = "COMMUNITY_ARTICLE_TAKEDOWN";
+    public static final String COMMUNITY_ARTICLE_RESTORED = "COMMUNITY_ARTICLE_RESTORED";
+    public static final String COMMUNITY_COMMENT_APPROVED = "COMMUNITY_COMMENT_APPROVED";
+    public static final String COMMUNITY_COMMENT_REJECTED = "COMMUNITY_COMMENT_REJECTED";
+    public static final String COMMUNITY_COMMENT_REMOVED = "COMMUNITY_COMMENT_REMOVED";
+    public static final String COMMUNITY_COMMENT_RESTORED = "COMMUNITY_COMMENT_RESTORED";
+    public static final String COMMUNITY_REPORT_RESULT = "COMMUNITY_REPORT_RESULT";
+    public static final String COMMUNITY_APPEAL_RESULT = "COMMUNITY_APPEAL_RESULT";
+
     private Long userId;
 
     private Long planId;
@@ -38,8 +50,11 @@ public class Notification extends BaseEntity {
 
     private String body;
 
-    /** 关联对象 ID，例如调整建议 ID；用于点击后跳转 */
+    /** 关联对象 ID，例如调整建议 ID、文章/评论/举报/申诉 ID */
     private Long refId;
+
+    /** 站内跳转路由（社区通知）；旧计划通知为 NULL */
+    private String link;
 
     /** 已读时间；null 表示未读。用时间戳而不是布尔，将来统计「多久看到」不用加列 */
     private LocalDateTime readAt;

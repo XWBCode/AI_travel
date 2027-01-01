@@ -331,6 +331,16 @@ export type NotificationType =
   | 'PLAN_COMPLETED'
   | 'PLAN_CANCELLED'
   | 'ADJUSTMENT_CONFIRMED'
+  | 'COMMUNITY_ARTICLE_PUBLISHED'
+  | 'COMMUNITY_ARTICLE_REJECTED'
+  | 'COMMUNITY_ARTICLE_TAKEDOWN'
+  | 'COMMUNITY_ARTICLE_RESTORED'
+  | 'COMMUNITY_COMMENT_APPROVED'
+  | 'COMMUNITY_COMMENT_REJECTED'
+  | 'COMMUNITY_COMMENT_REMOVED'
+  | 'COMMUNITY_COMMENT_RESTORED'
+  | 'COMMUNITY_REPORT_RESULT'
+  | 'COMMUNITY_APPEAL_RESULT'
 
 /** 站内通知（`GET /api/notifications`，R-30） */
 export interface NotificationVO {
@@ -339,8 +349,10 @@ export interface NotificationVO {
   type: NotificationType
   title: string
   body?: string | null
-  /** 关联对象 ID（如调整建议 ID），可空 */
+  /** 关联对象 ID（如调整建议 ID、文章/评论/举报/申诉 ID），可空 */
   refId?: string | null
+  /** 站内跳转路由（社区通知）；旧计划通知为空，由前端回退 planId */
+  link?: string | null
   read: boolean
   readAt?: string | null
   createTime?: string

@@ -14,6 +14,16 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   PLAN_COMPLETED: '🏁',
   PLAN_CANCELLED: '✕',
   ADJUSTMENT_CONFIRMED: '✎',
+  COMMUNITY_ARTICLE_PUBLISHED: '✓',
+  COMMUNITY_ARTICLE_REJECTED: '✎',
+  COMMUNITY_ARTICLE_TAKEDOWN: '⛔',
+  COMMUNITY_ARTICLE_RESTORED: '↺',
+  COMMUNITY_COMMENT_APPROVED: '💬',
+  COMMUNITY_COMMENT_REJECTED: '✕',
+  COMMUNITY_COMMENT_REMOVED: '✕',
+  COMMUNITY_COMMENT_RESTORED: '↺',
+  COMMUNITY_REPORT_RESULT: '⚑',
+  COMMUNITY_APPEAL_RESULT: '⚖',
 }
 
 /** 未知类型不抛错也不显示空白：后端加了新事件，旧前端至少还能看 */
@@ -77,7 +87,10 @@ export function badgeText(count: number): string {
   return count > 99 ? '99+' : String(count)
 }
 
-/** 点击通知跳去哪；没有关联计划的（将来的系统通知）不跳 */
-export function notificationTarget(n: { planId?: string | null }): string | null {
+/** 点击通知跳去哪：优先服务端下发的站内 link；旧通知回退 planId；都没有则不跳。 */
+export function notificationTarget(n: { planId?: string | null; link?: string | null }): string | null {
+  const link = (n.link || '').trim()
+  // 只接受站内绝对路径，拒绝 //evil.example 这类协议相对地址，避免开放重定向
+  if (link.startsWith('/') && !link.startsWith('//')) return link
   return n.planId ? `/plans/${n.planId}` : null
 }

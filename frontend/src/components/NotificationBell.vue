@@ -159,7 +159,7 @@ onUnmounted(() => {
         <p v-if="!items.length && !loading" class="empty">
           {{ emptyText }}
           <br />
-          <span class="empty-hint">确认、开始、完成行程时，这里会记一条。</span>
+          <span class="empty-hint">行程变化、社区审核与举报处理结果会记在这里。</span>
         </p>
         <button
           v-for="n in items"

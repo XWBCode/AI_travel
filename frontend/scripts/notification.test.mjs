@@ -61,6 +61,32 @@ check('有计划的跳详情', notificationTarget({ planId: '2119988130910269442
 check('没有计划的不跳', notificationTarget({ planId: null }), null)
 check('字段缺失也不跳', notificationTarget({}), null)
 
+// ---------- S2-5 社区通知 ----------
+check('社区文章发布图标', typeIcon('COMMUNITY_ARTICLE_PUBLISHED'), '✓')
+check('社区文章驳回图标', typeIcon('COMMUNITY_ARTICLE_REJECTED'), '✎')
+check('社区文章下架图标', typeIcon('COMMUNITY_ARTICLE_TAKEDOWN'), '⛔')
+check('社区文章恢复图标', typeIcon('COMMUNITY_ARTICLE_RESTORED'), '↺')
+check('社区评论通过图标', typeIcon('COMMUNITY_COMMENT_APPROVED'), '💬')
+check('社区举报结果图标', typeIcon('COMMUNITY_REPORT_RESULT'), '⚑')
+check('社区申诉结果图标', typeIcon('COMMUNITY_APPEAL_RESULT'), '⚖')
+
+check(
+  '有站内 link 时优先跳 link（优先于 planId）',
+  notificationTarget({ link: '/community/articles/100', planId: '9' }),
+  '/community/articles/100',
+)
+check('只有 link 也能跳', notificationTarget({ link: '/community/reports' }), '/community/reports')
+check(
+  '非法 // 协议相对链接被拒绝，回退 planId',
+  notificationTarget({ link: '//evil.example/x', planId: '9' }),
+  '/plans/9',
+)
+check('非法 // 链接且无 planId 不跳', notificationTarget({ link: '//evil.example/x' }), null)
+check('外部 https 链接不当作站内跳转', notificationTarget({ link: 'https://evil.example' }), null)
+check('非斜杠开头的 link 不跳', notificationTarget({ link: 'community/reports' }), null)
+check('空 link 与空 planId 不跳', notificationTarget({ link: '   ', planId: null }), null)
+check('旧通知无 link 仍按 planId 跳', notificationTarget({ link: null, planId: '9' }), '/plans/9')
+
 if (failures > 0) {
   console.error(`\n${failures} 项失败`)
   process.exit(1)

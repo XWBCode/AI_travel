@@ -27,8 +27,11 @@ import java.util.List;
  * 这种用户已经点下去的动作失败。注意这里<b>不加 {@code REQUIRES_NEW}</b>：通知跟着业务
  * 事务一起提交，计划回滚了通知也一起消失，否则会出现「收到『已确认』但计划还是草稿」。
  *
- * <p><b>文案集中在这里。</b>五个事件的中文说法只有这一处，想改口吻不必翻业务代码；
+ * <p><b>文案集中在这里。</b>五个计划事件与社区审核/治理事件的中文说法只有这一处，想改口吻不必翻业务代码；
  * 测试也只需要对着这一个方法断言。
+ *
+ * <p><b>S2-5 社区通知例外：严格同事务。</b>社区审核、评论复核、举报与申诉结果通知写入失败会抛出异常，
+ * 让业务状态一起回滚，避免「内容已变更但通知永远缺失」；既有计划通知仍保持失败只记日志。
  */
 @Slf4j
 @Service
@@ -102,10 +105,104 @@ public class NotificationService {
                 "行程已调整", name + text + "（第 " + version + " 版）", adjustmentId);
     }
 
-    /**
-     * 落库。所有异常就地吞掉——见类注释：通知失败不能反过来毁掉业务操作。
-     */
+    // ---------------- S2-5 社区审核与治理通知（严格同事务） ----------------
+
+    public void communityArticlePublished(Long authorId, Long articleId, String articleTitle) {
+        writeCommunity(authorId, articleId, Notification.COMMUNITY_ARTICLE_PUBLISHED,
+                "游记已发布", subject(articleTitle) + "已通过审核并公开展示。",
+                "/community/articles/" + articleId);
+    }
+
+    public void communityArticleRejected(Long authorId, Long articleId, String articleTitle, String reason) {
+        writeCommunity(authorId, articleId, Notification.COMMUNITY_ARTICLE_REJECTED,
+                "游记未通过审核",
+                subject(articleTitle) + "未通过审核" + reasonSuffix(reason) + "。可在「我的文章」中编辑后重新提交。",
+                "/community/editor/" + articleId);
+    }
+
+    public void communityArticleTakedown(Long authorId, Long articleId, String articleTitle, String reason) {
+        writeCommunity(authorId, articleId, Notification.COMMUNITY_ARTICLE_TAKEDOWN,
+                "游记已被下架",
+                subject(articleTitle) + "已被下架" + reasonSuffix(reason)
+                        + "。如有异议，可在 7 天内到「举报与申诉」提交申诉。",
+                "/community/articles/" + articleId);
+    }
+
+    public void communityArticleRestored(Long authorId, Long articleId, String articleTitle) {
+        writeCommunity(authorId, articleId, Notification.COMMUNITY_ARTICLE_RESTORED,
+                "游记已恢复展示",
+                subject(articleTitle) + "的申诉已通过，文章已恢复公开展示。",
+                "/community/articles/" + articleId);
+    }
+
+    public void communityCommentApproved(Long authorId, Long commentId, Long articleId, String articleTitle) {
+        writeCommunity(authorId, commentId, Notification.COMMUNITY_COMMENT_APPROVED,
+                "评论已通过复核",
+                "你在" + subject(articleTitle) + "下的评论已通过人工复核并公开展示。",
+                "/community/articles/" + articleId);
+    }
+
+    public void communityCommentRejected(Long authorId, Long commentId, Long articleId,
+                                         String articleTitle, String reason) {
+        writeCommunity(authorId, commentId, Notification.COMMUNITY_COMMENT_REJECTED,
+                "评论未通过复核",
+                "你在" + subject(articleTitle) + "下的评论未通过人工复核" + reasonSuffix(reason)
+                        + "。可在 7 天内到「举报与申诉」提交申诉。",
+                "/community/reports");
+    }
+
+    public void communityCommentRemoved(Long authorId, Long commentId, Long articleId,
+                                        String articleTitle, String reason) {
+        writeCommunity(authorId, commentId, Notification.COMMUNITY_COMMENT_REMOVED,
+                "评论已被移除",
+                "你在" + subject(articleTitle) + "下的评论已被移除" + reasonSuffix(reason)
+                        + "。如有异议，可在 7 天内到「举报与申诉」提交申诉。",
+                "/community/reports");
+    }
+
+    public void communityCommentRestored(Long authorId, Long commentId, Long articleId, String articleTitle) {
+        writeCommunity(authorId, commentId, Notification.COMMUNITY_COMMENT_RESTORED,
+                "评论已恢复展示",
+                "你在" + subject(articleTitle) + "下的评论申诉已通过，已恢复公开展示。",
+                "/community/articles/" + articleId);
+    }
+
+    public void communityReportResult(Long reporterId, Long reportId, String decision, String resolution) {
+        String outcome = switch (decision == null ? "" : decision.trim().toUpperCase()) {
+            case "DISMISS" -> "不予受理";
+            case "REMOVE_COMMENT" -> "已删除评论";
+            case "TAKEDOWN_ARTICLE" -> "已下架文章";
+            default -> "已处理";
+        };
+        String extra = resolution == null || resolution.isBlank() ? "" : "处理说明：" + resolution.trim();
+        writeCommunity(reporterId, reportId, Notification.COMMUNITY_REPORT_RESULT,
+                "举报处理结果", "你提交的举报已处理：" + outcome + "。" + extra,
+                "/community/reports");
+    }
+
+    public void communityAppealResult(Long appellantId, Long appealId, String articleTitle, Long articleId,
+                                      boolean overturned, String reviewNote) {
+        String outcome = overturned ? "撤销并恢复展示" : "维持原处置";
+        String extra = reviewNote == null || reviewNote.isBlank() ? "" : "复核说明：" + reviewNote.trim();
+        String link = overturned && articleId != null
+                ? "/community/articles/" + articleId : "/community/reports";
+        writeCommunity(appellantId, appealId, Notification.COMMUNITY_APPEAL_RESULT,
+                "申诉复核结果", "你对" + subject(articleTitle) + "处置的申诉已复核：" + outcome + "。" + extra,
+                link);
+    }
+
+    /** 计划通知：保持既有「失败只记日志」的容错口径。 */
     private void write(Long userId, Long planId, String type, String title, String body, Long refId) {
+        insert(userId, planId, type, title, body, refId, null, false);
+    }
+
+    /** 社区通知：与业务同事务且严格写入；写失败抛出，让业务事务一起回滚，避免丢通知。 */
+    private void writeCommunity(Long userId, Long refId, String type, String title, String body, String link) {
+        insert(userId, null, type, title, body, refId, link, true);
+    }
+
+    private void insert(Long userId, Long planId, String type, String title, String body,
+                        Long refId, String link, boolean strict) {
         if (userId == null) {
             return;
         }
@@ -117,11 +214,23 @@ public class NotificationService {
             n.setTitle(truncate(title, 120));
             n.setBody(truncate(body, 300));
             n.setRefId(refId);
+            n.setLink(link == null ? null : truncate(link, 255));
             n.setReadAt(null);
             notificationMapper.insert(n);
         } catch (RuntimeException e) {
-            log.warn("写通知失败，已忽略 type={} planId={} err={}", type, planId, e.toString());
+            log.warn("写通知失败 type={} planId={} strict={} err={}", type, planId, strict, e.toString());
+            if (strict) {
+                throw e;
+            }
         }
+    }
+
+    private String subject(String articleTitle) {
+        return articleTitle == null || articleTitle.isBlank() ? "《未命名游记》" : "《" + articleTitle.trim() + "》";
+    }
+
+    private String reasonSuffix(String reason) {
+        return reason == null || reason.isBlank() ? "" : "：" + reason.trim();
     }
 
     // ---------------- 读取 ----------------
